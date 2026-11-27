@@ -13,144 +13,120 @@
     } catch {}
   </script>
   <meta name="text-scale" content="scale">
-  <title>Zegar Światowy (Baza UTC)</title>
+  <title>Chronometr UTC · Zegar Światowy, Pływy, Księżyc i Radio</title>
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <a href="#main-heading" class="skip-link visually-hidden">Przejdź do treści głównej</a>
+  <a href="#main-heading" class="skip-link visually-hidden">Przejdź do instrumentu głównego</a>
 
-  <div class="app-container">
-    <header class="app-header">
-      <div class="logo-area">
-        <div class="logo-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9"></circle>
-            <path d="M3 12h18"></path>
-            <path d="M12 3a13.5 13.5 0 0 1 0 18"></path>
-            <path d="M12 3a13.5 13.5 0 0 0 0 18"></path>
-          </svg>
-        </div>
-        <div>
-          <h1>Zegar Światowy</h1>
-          <p class="subtitle">Główny punkt odniesienia: <strong>UTC (Coordinated Universal Time)</strong></p>
+  <div class="app-shell">
+    <!-- Instrument Top Masthead -->
+    <header class="masthead">
+      <div class="masthead-brand">
+        <svg class="brand-mark" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="16" cy="16" r="13"></circle>
+          <path d="M16 3v3M16 26v3M3 16h3M26 16h3"></path>
+          <circle cx="16" cy="16" r="2.2" fill="currentColor"></circle>
+          <path d="M16 16V8M16 16l5.5 3.5" stroke-linecap="square"></path>
+        </svg>
+        <div class="brand-titles">
+          <p class="eyebrow">OBSERVATORY TELEMETRY · REF UTC</p>
+          <h1>Chronometr Światowy</h1>
         </div>
       </div>
 
-      <div class="header-controls">
-        <div class="toggle-group" id="format-toggle" role="group" aria-label="Format czasu">
-          <button type="button" class="btn-toggle active" data-format="24h" aria-pressed="true">24h</button>
-          <button type="button" class="btn-toggle" data-format="12h" aria-pressed="false">12h</button>
+      <div class="masthead-meta">
+        <div class="qth-chip" id="header-qth-chip" title="Aktywny punkt obserwacji dla obliczeń astronomicznych, pływów i radia">
+          <span class="chip-label">QTH</span>
+          <span class="chip-value" id="active-location-label">Warszawa · 52.23°N 21.01°E</span>
+          <span class="chip-grid" id="active-qth-grid">KO02mf</span>
         </div>
 
-        <button type="button" id="theme-toggle" class="btn-icon-toggle" title="Zmień motyw kolorystyczny">
-          <span class="theme-option-to-light">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2v2"></path>
-              <path d="M12 20v2"></path>
-              <path d="m4.93 4.93 1.41 1.41"></path>
-              <path d="m17.66 17.66 1.41 1.41"></path>
-              <path d="M2 12h2"></path>
-              <path d="M20 12h2"></path>
-              <path d="m6.34 17.66-1.41 1.41"></path>
-              <path d="m19.07 4.93-1.41 1.41"></path>
-            </svg>
-            <span class="visually-hidden">Przełącz na jasny motyw</span>
-          </span>
-          <span class="theme-option-to-dark">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-            </svg>
-            <span class="visually-hidden">Przełącz na ciemny motyw</span>
-          </span>
-        </button>
+        <div class="masthead-controls">
+          <div class="segmented" id="format-toggle" role="group" aria-label="Format czasu">
+            <button type="button" class="seg-btn active" data-format="24h" aria-pressed="true">24H</button>
+            <button type="button" class="seg-btn" data-format="12h" aria-pressed="false">12H</button>
+          </div>
+
+          <button type="button" id="theme-toggle" class="icon-btn" title="Przełącz tryb jasny/ciemny">
+            <span class="theme-option-to-light">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+              </svg>
+              <span class="visually-hidden">Przełącz na jasny motyw</span>
+            </span>
+            <span class="theme-option-to-dark">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+              </svg>
+              <span class="visually-hidden">Przełącz na ciemny motyw</span>
+            </span>
+          </button>
+        </div>
       </div>
     </header>
 
-    <main id="main-content" class="app-main">
-      <!-- Main UTC Showcase -->
-      <section class="utc-hero-section" aria-labelledby="main-heading">
-        <h2 id="main-heading" class="visually-hidden" tabindex="-1">Bazowy czas światowy UTC</h2>
-        <div class="utc-card">
-          <div class="utc-badge-row">
-            <span class="badge primary-badge">
-              <span class="pulse-dot" aria-hidden="true"></span>
-              Bazowy czas światowy
+    <main id="main-content" class="workspace">
+      <h2 id="main-heading" class="visually-hidden" tabindex="-1">Panel główny Chronometru UTC</h2>
+
+      <!-- Persistent Master UTC Readout & Time Scrubber -->
+      <section class="master-deck" aria-label="Wzorzec czasu UTC i symulator doby">
+        <div class="master-primary">
+          <div class="master-status-bar">
+            <span class="status-tag" id="live-indicator" data-mode="live">
+              <span class="status-led" aria-hidden="true"></span>
+              <span class="status-text">SYGNAŁ LIVE</span>
             </span>
-            <span class="badge offset-badge">UTC ±00:00</span>
-            <span class="badge status-badge" id="live-indicator" data-mode="live">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span class="status-text">Na żywo</span>
+            <span class="mono-meta" id="utc-doy">DOY 000</span>
+            <span class="mono-meta">ZULU / UTC ±00:00</span>
+          </div>
+
+          <div class="master-clock-line">
+            <time class="master-time" id="utc-clock" datetime="">00:00:00</time>
+            <span class="copy">
+              <button type="button" class="copy-button" command="--copy" commandfor="utc-clock" aria-label="Kopiuj czas UTC">
+                <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                  <rect width="13" height="13" x="9" y="9" rx="1"></rect>
+                  <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path>
+                </svg>
+                <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 6 9 17l-5-5"></path>
+                </svg>
+              </button>
+              <span class="tip" role="status"></span>
             </span>
           </div>
 
-          <div class="utc-content">
-            <div class="utc-time-row">
-              <time class="utc-time-display" id="utc-clock" datetime="">00:00:00</time>
-              <span class="copy">
-                <button type="button" class="copy-button" command="--copy" commandfor="utc-clock" aria-label="Kopiuj aktualny czas UTC">
-                  <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
-                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
-                  </svg>
-                  <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 6 9 17l-5-5"></path>
-                  </svg>
-                </button>
-                <span class="tip" role="status"></span>
-              </span>
-            </div>
-            <time class="utc-date-display" id="utc-date" datetime="">Ładowanie daty...</time>
-          </div>
-
-          <div class="utc-footer">
-            <div class="day-progress-container">
-              <div class="day-progress-label" id="utc-progress-label">
-                <span>Postęp doby UTC</span>
-                <span id="utc-day-percent">0%</span>
+          <div class="master-date-row">
+            <time class="master-date" id="utc-date" datetime="">--</time>
+            <div class="utc-progress-inline">
+              <div class="progress-meta" id="utc-progress-label">
+                <span>Doba UTC</span>
+                <span id="utc-day-percent">0.0%</span>
               </div>
               <progress id="utc-progress" max="86400" value="0" aria-labelledby="utc-progress-label"></progress>
             </div>
-            <div class="day-night-pill" id="utc-daynight-pill" data-period="day">
-              <span class="day-night-icon" id="utc-daynight-icon" aria-hidden="true">☀️</span>
-              <span class="day-night-label" id="utc-daynight-label">Dzień UTC</span>
+          </div>
+        </div>
+
+        <div class="master-scrubber">
+          <div class="scrubber-top">
+            <label for="time-slider" class="scrubber-label">
+              <span>SYMULATOR CZASU UTC</span>
+              <strong id="scrubber-value-label">Czas bieżący</strong>
+            </label>
+            <div class="scrubber-controls-row">
+              <label for="date-picker" class="visually-hidden">Data symulacji UTC</label>
+              <input type="date" id="date-picker" class="date-input" title="Wybierz datę do symulacji pływów, faz Księżyca i stref">
+              <button type="button" id="reset-scrubber-btn" class="btn-inline-reset" hidden>Teraz (LIVE)</button>
             </div>
           </div>
-        </div>
-      </section>
-
-      <!-- Toolbar: Add City & Time Scrubber -->
-      <section class="toolbar-section" aria-label="Narzędzia stref czasowych">
-        <div class="search-and-add">
-          <div class="select-field">
-            <label for="city-select" class="visually-hidden">Wybierz miasto lub strefę czasową</label>
-            <select id="city-select" name="city" class="brand-select">
-              <button type="button">
-                <selectedcontent></selectedcontent>
-              </button>
-              <option value="" disabled selected>Wybierz strefę / miasto do dodania...</option>
-            </select>
-          </div>
-          <div class="toolbar-actions">
-            <button type="button" id="add-city-btn" class="btn btn-primary">Dodaj strefę</button>
-            <button type="button" id="reset-default-btn" class="btn btn-secondary" command="show-modal" commandfor="reset-dialog">Przywróć domyślne</button>
-          </div>
-        </div>
-
-        <div class="scrubber-card">
-          <div class="scrubber-header">
-            <label for="time-slider" class="scrubber-title">
-              <span aria-hidden="true">🕒</span>
-              <strong>Symulator czasu UTC:</strong>
-              <span id="scrubber-value-label">Czas bieżący (Tryb na żywo)</span>
-            </label>
-            <button type="button" id="reset-scrubber-btn" class="btn-small" hidden>Wróć do czasu rzeczywistego</button>
-          </div>
           <input type="range" id="time-slider" min="0" max="1439" step="1" value="0" aria-valuetext="Czas bieżący">
-          <div class="scrubber-markers" aria-hidden="true">
+          <div class="scrubber-scale" aria-hidden="true">
             <span>00:00</span>
             <span>06:00</span>
             <span>12:00</span>
@@ -160,52 +136,432 @@
         </div>
       </section>
 
-      <!-- World Clocks Grid -->
-      <section class="clocks-section" aria-labelledby="clocks-section-heading">
-        <div class="section-header">
-          <h2 id="clocks-section-heading">Wybrane strefy czasowe</h2>
-          <span class="clocks-count" id="clocks-count">6 stref</span>
+      <!-- Tabbed Instrument Views -->
+      <section class="tabs-shell" aria-label="Moduły specjalistyczne">
+        <div class="tablist-wrap">
+          <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Karty instrumentów">
+            <button type="button" role="tab" id="tab-zones" aria-selected="true" focusgroupstart data-panel="panel-zones">
+              Strefy i Mapa
+            </button>
+            <button type="button" role="tab" id="tab-radio" aria-selected="false" tabindex="-1" data-panel="panel-radio">
+              Krótkofalowiec
+            </button>
+            <button type="button" role="tab" id="tab-angler" aria-selected="false" tabindex="-1" data-panel="panel-angler">
+              Wędkarz i Pływy
+            </button>
+            <button type="button" role="tab" id="tab-astro" aria-selected="false" tabindex="-1" data-panel="panel-astro">
+              Księżyc i Słońce
+            </button>
+          </div>
         </div>
 
-        <div class="clocks-grid" id="clocks-grid"></div>
+        <div class="tab-panels">
+          <!-- TAB 1: ZONES & WORLD MAP -->
+          <div role="tabpanel" id="panel-zones" aria-labelledby="tab-zones">
+            <div class="tab-panel-body">
+              <!-- Search + Map Explorer -->
+              <div class="map-explorer-grid">
+                <div class="search-column">
+                  <search>
+                    <form id="location-search-form" class="search-form" autocomplete="off">
+                      <label for="location-search" class="field-label">Wyszukaj dowolną miejscowość, kraj lub strefę IANA</label>
+                      <div class="search-input-row">
+                        <input
+                          type="search"
+                          id="location-search"
+                          name="q"
+                          placeholder="np. Zakopane, Sopot, Reykjavik, Tokyo, America/Denver..."
+                          autocorrect="off"
+                          autocapitalize="none"
+                          spellcheck="false"
+                        >
+                        <button type="button" id="geo-locate-btn" class="btn-outline" title="Wykryj moją lokalizację z przeglądarki">
+                          Moje GPS
+                        </button>
+                      </div>
+                    </form>
+                  </search>
 
-        <div class="empty-state" id="empty-state" hidden>
-          <p>Brak wybranych stref czasowych na liście.</p>
-          <button type="button" id="empty-reset-btn" class="btn btn-primary">Przywróć domyślne miasta</button>
+                  <div class="search-status-line" id="search-status-line">
+                    Wpisz min. 2 znaki (baza lokalna 312 stref IANA + wyszukiwanie miast online) lub kliknij punkt na mapie.
+                  </div>
+
+                  <ul class="search-results" id="search-results" aria-label="Wyniki wyszukiwania lokalizacji"></ul>
+
+                  <div class="selected-point-box" id="selected-point-box">
+                    <div class="selected-point-header">
+                      <span class="micro-label">WYBRANY PUNKT NA MAPIE / Z LISTY</span>
+                      <span class="mono-meta" id="picked-coords">52.23°N, 21.01°E</span>
+                    </div>
+                    <div class="selected-point-main">
+                      <div>
+                        <strong id="picked-name">Warszawa</strong>
+                        <p class="muted-meta" id="picked-tz">Europe/Warsaw · UTC+1</p>
+                      </div>
+                      <div class="picked-time-readout">
+                        <time id="picked-local-time">--:--:--</time>
+                      </div>
+                    </div>
+                    <div class="selected-point-actions">
+                      <button type="button" id="picked-add-clock-btn" class="btn-solid">Dodaj do zegarów</button>
+                      <button type="button" id="picked-set-qth-btn" class="btn-outline">Ustaw jako punkt obserwacji (QTH)</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Interactive World Map with Solar Terminator -->
+                <div class="map-column">
+                  <div class="map-header">
+                    <span class="micro-label">MAPA STREF I LINIA DNIA / NOCY (KLIKNIJ DOWOLNY PUNKT)</span>
+                    <span class="mono-meta" id="map-hover-readout">Najedź kursorem na mapę</span>
+                  </div>
+                  <div class="world-map-frame">
+                    <svg
+                      id="world-map-svg"
+                      viewBox="0 0 360 180"
+                      role="img"
+                      aria-label="Interaktywna mapa świata z linią dnia i nocy oraz znacznikami stref czasowych"
+                    >
+                      <g id="map-grid-lines"></g>
+                      <g id="map-continents"></g>
+                      <polygon id="map-night-terminator" points=""></polygon>
+                      <circle id="map-subsolar-marker" cx="180" cy="90" r="2.2"></circle>
+                      <g id="map-city-pins"></g>
+                      <g id="map-qth-crosshair" transform="translate(201.01, 37.77)">
+                        <circle r="3.4" class="qth-ring"></circle>
+                        <line x1="-6" y1="0" x2="6" y2="0"></line>
+                        <line x1="0" y1="-6" x2="0" y2="6"></line>
+                      </g>
+                    </svg>
+                  </div>
+                  <div class="map-legend">
+                    <span><i class="legend-swatch swatch-day" aria-hidden="true"></i> Dzień</span>
+                    <span><i class="legend-swatch swatch-night" aria-hidden="true"></i> Noc (cień słoneczny)</span>
+                    <span><i class="legend-swatch swatch-qth" aria-hidden="true"></i> Aktywne QTH / punkt obserwacji</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- World Clocks Grid -->
+              <div class="clocks-bar">
+                <div class="section-bar-left">
+                  <h3>Wybrane strefy czasowe</h3>
+                  <span class="count-tag" id="clocks-count">6 stref</span>
+                </div>
+                <button type="button" id="reset-default-btn" class="btn-outline" command="show-modal" commandfor="reset-dialog">
+                  Przywróć domyślne
+                </button>
+              </div>
+
+              <div class="clocks-grid" id="clocks-grid"></div>
+
+              <div class="empty-state" id="empty-state" hidden>
+                <p>Lista wybranych stref jest pusta. Wybierz miasto z mapy lub wyszukiwarki powyżej.</p>
+                <button type="button" id="empty-reset-btn" class="btn-solid">Przywróć domyślne strefy</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: HAM RADIO / KRÓTKOFALOWIEC -->
+          <div role="tabpanel" id="panel-radio" aria-labelledby="tab-radio" hidden="until-found">
+            <div class="tab-panel-body">
+              <div class="instrument-grid">
+                <!-- QTH & Solar Telemetry -->
+                <article class="instrument-card">
+                  <header class="inst-header">
+                    <span class="micro-label">STACJA BAZOWA (QTH) · TELEMETRIA UTC</span>
+                    <span class="mono-meta" id="ham-qth-coords">52.23°N 21.01°E</span>
+                  </header>
+                  <div class="kpi-pair">
+                    <div class="kpi-box">
+                      <span class="kpi-label">Lokator Maidenhead</span>
+                      <strong class="kpi-value mono-strong" id="ham-maidenhead">KO02mf</strong>
+                    </div>
+                    <div class="kpi-box">
+                      <span class="kpi-label">Data ADIF / Unix</span>
+                      <strong class="kpi-value mono-strong" id="ham-adif-date">20261128</strong>
+                      <span class="muted-meta" id="ham-unix-epoch">0</span>
+                    </div>
+                  </div>
+
+                  <dl class="spec-list">
+                    <div>
+                      <dt>Lokalizacja QTH</dt>
+                      <dd id="ham-qth-name">Warszawa</dd>
+                    </div>
+                    <div>
+                      <dt>Wysokość / Azymut Słońca</dt>
+                      <dd id="ham-solar-pos">--° / --°</dd>
+                    </div>
+                    <div>
+                      <dt>Wschód / Zachód Słońca (UTC)</dt>
+                      <dd id="ham-sun-utc">--:-- / --:--</dd>
+                    </div>
+                    <div>
+                      <dt>Status Greyline (szara linia)</dt>
+                      <dd id="ham-greyline-status">--</dd>
+                    </div>
+                  </dl>
+                </article>
+
+                <!-- DX Path Bearing Calculator -->
+                <article class="instrument-card">
+                  <header class="inst-header">
+                    <span class="micro-label">AZYMUT ANTENY · SHORT / LONG PATH</span>
+                    <span class="mono-meta">ORTODROMA</span>
+                  </header>
+
+                  <div class="dx-selector-row">
+                    <label for="ham-dx-select" class="field-label">Cel DX (z zapisanych zegarów)</label>
+                    <select id="ham-dx-select" class="compact-select"></select>
+                  </div>
+
+                  <div class="dx-telemetry">
+                    <div class="compass-box" aria-hidden="true">
+                      <svg viewBox="0 0 100 100" class="compass-svg">
+                        <circle cx="50" cy="50" r="44" class="compass-ring"></circle>
+                        <text x="50" y="13" text-anchor="middle">N</text>
+                        <text x="89" y="53" text-anchor="middle">E</text>
+                        <text x="50" y="94" text-anchor="middle">S</text>
+                        <text x="11" y="53" text-anchor="middle">W</text>
+                        <line id="ham-bearing-needle" x1="50" y1="50" x2="50" y2="14" class="compass-needle"></line>
+                        <circle cx="50" cy="50" r="3" class="compass-hub"></circle>
+                      </svg>
+                    </div>
+                    <dl class="spec-list compact-spec">
+                      <div>
+                        <dt>Short Path (SP)</dt>
+                        <dd id="ham-sp-deg" class="mono-strong">--°</dd>
+                      </div>
+                      <div>
+                        <dt>Long Path (LP)</dt>
+                        <dd id="ham-lp-deg">--°</dd>
+                      </div>
+                      <div>
+                        <dt>Dystans</dt>
+                        <dd id="ham-dx-km">-- km</dd>
+                      </div>
+                      <div>
+                        <dt>Czas lokalny DX</dt>
+                        <dd id="ham-dx-time">--:--</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </article>
+
+                <!-- NCDXF / IARU Beacon Network -->
+                <article class="instrument-card inst-card-wide">
+                  <header class="inst-header">
+                    <span class="micro-label">RADIOLATARNIE NCDXF / IARU (CYKL 3-MINUTOWY · SLOTY 10 s)</span>
+                    <span class="mono-meta" id="ham-beacon-countdown">Zmiana za -- s</span>
+                  </header>
+                  <p class="muted-meta inst-note">
+                    Synchronizowane co do sekundy z zegarem UTC. Kolejność nadawania na pasmach 20m–10m:
+                  </p>
+                  <div class="beacon-grid" id="ham-beacon-grid"></div>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: ANGLER & TIDES / WĘDKARZ I PŁYWY -->
+          <div role="tabpanel" id="panel-angler" aria-labelledby="tab-angler" hidden="until-found">
+            <div class="tab-panel-body">
+              <div class="instrument-grid">
+                <!-- Solunar Activity -->
+                <article class="instrument-card">
+                  <header class="inst-header">
+                    <span class="micro-label">OKNA SOLUNARNE (AKTYWNOŚĆ ŻEROWANIA)</span>
+                    <span class="mono-meta" id="angler-location-meta">Warszawa</span>
+                  </header>
+
+                  <div class="solunar-rating-row">
+                    <div>
+                      <span class="kpi-label">Ocena dnia (syzygia / Księżyc)</span>
+                      <strong class="kpi-value" id="solunar-rating-label">-- / 4</strong>
+                    </div>
+                    <div class="rating-bars" id="solunar-rating-bars" aria-hidden="true">
+                      <span></span><span></span><span></span><span></span>
+                    </div>
+                  </div>
+
+                  <div class="solunar-windows" id="solunar-windows-list"></div>
+
+                  <dl class="spec-list">
+                    <div>
+                      <dt>Świt / Wschód Słońca</dt>
+                      <dd id="angler-dawn-sunrise">--:-- / --:--</dd>
+                    </div>
+                    <div>
+                      <dt>Zachód / Zmierzch cywilny</dt>
+                      <dd id="angler-sunset-dusk">--:-- / --:--</dd>
+                    </div>
+                  </dl>
+                </article>
+
+                <!-- Tide Curve & Harmonic Station -->
+                <article class="instrument-card">
+                  <header class="inst-header">
+                    <span class="micro-label">WYKRES PŁYWÓW (MODEL HARMONICZNY M2 + S2)</span>
+                    <span class="mono-meta" id="tide-spring-type">--</span>
+                  </header>
+
+                  <div class="dx-selector-row">
+                    <label for="tide-station-select" class="field-label">Akwen / stacja pływowa</label>
+                    <select id="tide-station-select" class="compact-select"></select>
+                  </div>
+
+                  <div class="tide-kpis">
+                    <div>
+                      <span class="kpi-label">Poziom bieżący</span>
+                      <strong class="kpi-value mono-strong" id="tide-current-level">-- m</strong>
+                    </div>
+                    <div>
+                      <span class="kpi-label">Tendencja</span>
+                      <strong class="kpi-value" id="tide-trend">--</strong>
+                    </div>
+                  </div>
+
+                  <div class="tide-chart-wrap">
+                    <svg id="tide-chart-svg" viewBox="0 0 360 120" role="img" aria-label="Dobowy wykres pływu morskiego">
+                      <path id="tide-area-path" d=""></path>
+                      <path id="tide-line-path" d=""></path>
+                      <line id="tide-now-line" x1="0" y1="6" x2="0" y2="102"></line>
+                      <circle id="tide-now-dot" cx="0" cy="60" r="3.5"></circle>
+                    </svg>
+                    <div class="tide-axis-labels" aria-hidden="true">
+                      <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+                    </div>
+                  </div>
+
+                  <div class="tide-extrema" id="tide-extrema"></div>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: MOON & SUN EPHEMERIS -->
+          <div role="tabpanel" id="panel-astro" aria-labelledby="tab-astro" hidden="until-found">
+            <div class="tab-panel-body">
+              <div class="instrument-grid">
+                <!-- Moon Phase & Live Disc -->
+                <article class="instrument-card">
+                  <header class="inst-header">
+                    <span class="micro-label">FAZA KSIĘŻYCA I CYKL SYNODYCZNY</span>
+                    <span class="mono-meta" id="moon-age-meta">Wiek: -- d</span>
+                  </header>
+
+                  <div class="moon-hero-row">
+                    <svg class="moon-disc-svg" viewBox="0 0 100 100" role="img" aria-label="Aktualny wygląd tarczy Księżyca">
+                      <circle cx="50" cy="50" r="42" class="moon-dark-limb"></circle>
+                      <path id="moon-lit-path" d="" class="moon-lit-limb"></path>
+                      <circle cx="50" cy="50" r="42" class="moon-outline"></circle>
+                    </svg>
+                    <div class="moon-summary">
+                      <strong class="moon-phase-title" id="moon-phase-name">--</strong>
+                      <p class="moon-illum" id="moon-illum-text">Oświetlenie tarczy: --%</p>
+                      <progress id="moon-cycle-progress" max="100" value="50" aria-label="Postęp cyklu księżycowego"></progress>
+                    </div>
+                  </div>
+
+                  <dl class="spec-list">
+                    <div>
+                      <dt>Wschód / Zachód Księżyca</dt>
+                      <dd id="moon-rise-set">--:-- / --:--</dd>
+                    </div>
+                    <div>
+                      <dt>Górowanie (tranzyt)</dt>
+                      <dd id="moon-transit">--:--</dd>
+                    </div>
+                    <div>
+                      <dt>Najbliższa pełnia</dt>
+                      <dd id="moon-next-full">--</dd>
+                    </div>
+                    <div>
+                      <dt>Najbliższy nów</dt>
+                      <dd id="moon-next-new">--</dd>
+                    </div>
+                  </dl>
+                </article>
+
+                <!-- Solar Ephemeris & 8-day Lunar Strip -->
+                <article class="instrument-card">
+                  <header class="inst-header">
+                    <span class="micro-label">EFEMERYDA SŁONECZNA (CZAS LOKALNY QTH)</span>
+                    <span class="mono-meta" id="astro-qth-label">Warszawa</span>
+                  </header>
+
+                  <dl class="spec-list">
+                    <div>
+                      <dt>Świt cywilny</dt>
+                      <dd id="astro-civil-dawn">--:--</dd>
+                    </div>
+                    <div>
+                      <dt>Wschód Słońca</dt>
+                      <dd id="astro-sunrise">--:--</dd>
+                    </div>
+                    <div>
+                      <dt>Południe słoneczne</dt>
+                      <dd id="astro-solar-noon">--:--</dd>
+                    </div>
+                    <div>
+                      <dt>Zachód Słońca</dt>
+                      <dd id="astro-sunset">--:--</dd>
+                    </div>
+                    <div>
+                      <dt>Zmierzch cywilny</dt>
+                      <dd id="astro-civil-dusk">--:--</dd>
+                    </div>
+                    <div>
+                      <dt>Długość dnia / Deklinacja</dt>
+                      <dd id="astro-day-length">--h --m · --°</dd>
+                    </div>
+                  </dl>
+
+                  <div class="lunar-strip-section">
+                    <span class="micro-label">PROGNOZA FAZ NA KOLEJNE 8 DNI</span>
+                    <div class="lunar-strip" id="lunar-strip"></div>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </main>
 
     <footer class="app-footer">
-      <p>Czas uniwersalny (UTC) nie stosuje czasu letniego/zimowego (DST), dzięki czemu służy jako stały wzorzec dla lotnictwa, sieci i nawigacji.</p>
+      <p>Czas uniwersalny (UTC) nie podlega zmianie na czas letni/zimowy (DST). Obliczenia astronomiczne, solunarne i pływowe (model harmoniczny M2+S2) generowane są na bieżąco w przeglądarce dla wybranego punktu obserwacji.</p>
     </footer>
   </div>
 
-  <!-- Card Template -->
+  <!-- City Clock Card Template -->
   <template id="clock-card-template">
     <article class="clock-card">
       <header class="card-top">
         <div class="city-info">
-          <h3 class="card-city-name"></h3>
+          <h4 class="card-city-name"></h4>
           <p class="country-name"></p>
         </div>
         <div class="card-actions">
+          <button type="button" class="card-action-btn btn-set-qth" title="Ustaw jako aktywny punkt obserwacji (QTH / Pływy / Księżyc)">
+            QTH
+          </button>
           <span class="copy">
             <button type="button" class="copy-button copy-button-card" command="--copy">
-              <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
-                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+              <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                <rect width="13" height="13" x="9" y="9" rx="1"></rect>
+                <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path>
               </svg>
-              <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M20 6 9 17l-5-5"></path>
               </svg>
             </button>
             <span class="tip" role="status"></span>
           </span>
-          <button type="button" class="btn-remove">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 6 6 18"></path>
-              <path d="m6 6 12 12"></path>
+          <button type="button" class="card-action-btn btn-remove">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M18 6 6 18M6 6l12 12"></path>
             </svg>
           </button>
         </div>
@@ -219,24 +575,30 @@
       <footer class="card-footer">
         <span class="card-diff-badge">UTC</span>
         <span class="card-daynight-tag" data-period="day">
-          <span class="daynight-symbol" aria-hidden="true">☀️</span>
+          <svg class="daynight-svg-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="daynight-svg-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
           <span class="daynight-label">Dzień</span>
         </span>
       </footer>
     </article>
   </template>
 
-  <!-- Native Modal Dialog for Confirmation -->
+  <!-- Modal Confirmation Dialog -->
   <dialog id="reset-dialog" aria-labelledby="reset-dialog-title" closedby="any">
-    <h1 id="reset-dialog-title">Przywrócić domyślną listę zegarów?</h1>
-    <p class="dialog-description">Twoja bieżąca lista stref zostanie zastąpiona domyślnym zestawem (Warszawa, Londyn, Nowy Jork, Tokio, Sydney, Los Angeles).</p>
+    <h1 id="reset-dialog-title">Przywrócić domyślną listę stref?</h1>
+    <p class="dialog-description">Twoja bieżąca lista zegarów zostanie zastąpiona domyślnym zestawem (Warszawa, Londyn, Nowy Jork, Tokio, Sydney, Los Angeles).</p>
     <form method="dialog" class="dialog-actions">
-      <button value="cancel" class="btn btn-secondary" autofocus>Anuluj</button>
-      <button value="confirm" class="btn btn-danger">Przywróć domyślne</button>
+      <button value="cancel" class="btn-outline" autofocus>Anuluj</button>
+      <button value="confirm" class="btn-danger">Przywróć domyślne</button>
     </form>
   </dialog>
 
-  <!-- Popover Toast Region & Live Region Fallback -->
+  <!-- Non-blocking Top-layer Toast Region -->
   <div role="region" aria-label="Powiadomienia" id="toast-region" class="toast-region"></div>
   <p class="visually-hidden">Komunikaty systemowe</p>
   <div id="sr-announcer" aria-live="polite" class="visually-hidden"></div>
