@@ -8,7 +8,7 @@ const DEFAULT_CITIES = [
   { id: 'los_angeles', name: 'Los Angeles', country: 'USA (Zachód)', timeZone: 'America/Los_Angeles' },
 ];
 
-// Bogata baza popularnych miast do wyboru
+// Baza popularnych miast do wyboru (posortowana bez mutacji tablicy bazowej)
 const AVAILABLE_CITIES = [
   { name: 'Ateny', country: 'Grecja', timeZone: 'Europe/Athens' },
   { name: 'Auckland', country: 'Nowa Zelandia', timeZone: 'Pacific/Auckland' },
@@ -42,34 +42,249 @@ const AVAILABLE_CITIES = [
   { name: 'Tokio', country: 'Japonia', timeZone: 'Asia/Tokyo' },
   { name: 'Toronto', country: 'Kanada', timeZone: 'America/Toronto' },
   { name: 'Vancouver', country: 'Kanada', timeZone: 'America/Vancouver' },
-  { name: 'Warszawa', country: 'Polska', timeZone: 'Europe/Warsaw' }
-].sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+  { name: 'Warszawa', country: 'Polska', timeZone: 'Europe/Warsaw' },
+].toSorted((a, b) => a.name.localeCompare(b.name, 'pl'));
 
 // Stan aplikacji
 let activeCities = [];
 let is24HourFormat = true;
 let isScrubbing = false;
 let simulatedDate = null;
+let cardIdCounter = 0;
 
 // Elementy DOM
 const utcClockEl = document.getElementById('utc-clock');
 const utcDateEl = document.getElementById('utc-date');
 const utcDayPercentEl = document.getElementById('utc-day-percent');
-const utcProgressFillEl = document.getElementById('utc-progress-fill');
+const utcProgressEl = document.getElementById('utc-progress');
+const utcDayNightPillEl = document.getElementById('utc-daynight-pill');
 const utcDayNightIconEl = document.getElementById('utc-daynight-icon');
+const utcDayNightLabelEl = document.getElementById('utc-daynight-label');
 const liveIndicatorEl = document.getElementById('live-indicator');
+const liveIndicatorTextEl = liveIndicatorEl.querySelector('.status-text');
 const clocksGridEl = document.getElementById('clocks-grid');
 const clocksCountEl = document.getElementById('clocks-count');
+const emptyStateEl = document.getElementById('empty-state');
+const emptyResetBtn = document.getElementById('empty-reset-btn');
 const citySelectEl = document.getElementById('city-select');
 const addCityBtn = document.getElementById('add-city-btn');
 const resetDefaultBtn = document.getElementById('reset-default-btn');
+const resetDialog = document.getElementById('reset-dialog');
 const formatToggleButtons = document.querySelectorAll('#format-toggle .btn-toggle');
+const themeToggleBtn = document.getElementById('theme-toggle');
+const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
 const timeSlider = document.getElementById('time-slider');
 const scrubberValueLabel = document.getElementById('scrubber-value-label');
 const resetScrubberBtn = document.getElementById('reset-scrubber-btn');
+const cardTemplate = document.getElementById('clock-card-template');
+const toastRegionEl = document.getElementById('toast-region');
+const srAnnouncerEl = document.getElementById('sr-announcer');
+
+// Warunkowe doładowanie polyfilla Popover tylko gdy brak natywnego wsparcia
+if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+  import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => {});
+}
+
+// Wykrywanie wsparcia dla animacji zamykania w Top Layer (Safari / Firefox fallback)
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
+    return false;
+  }
+  const probe = document.createElement('div');
+  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = 'none';
+  supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return Boolean(window.CSS?.supports?.('overlay', 'auto')) && canTransitionDisplay();
+}
+
+async function closeTopLayer(element, closeMethod = 'close') {
+  if (!supportsTopLayerExit()) {
+    element.setAttribute('data-closing', '');
+    const animations = element.getAnimations?.({ subtree: true }) ?? [];
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 400)),
+      ]);
+    }
+    if (!element.hasAttribute('data-closing')) return;
+    element.removeAttribute('data-closing');
+  }
+  if (closeMethod === 'hidePopover') {
+    if (element.matches(':popover-open, .\\:popover-open')) {
+      element.hidePopover?.();
+    }
+  } else {
+    element.close?.();
+  }
+}
+
+// Fallback dla dialog[closedby="any"] (Safari)
+if (!('closedBy' in HTMLDialogElement.prototype)) {
+  const outside = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let pressedOutside = false;
+  resetDialog.addEventListener('pointerdown', (e) => {
+    pressedOutside = outside(e, resetDialog);
+  });
+  resetDialog.addEventListener('pointerup', (e) => {
+    if (pressedOutside && outside(e, resetDialog)) {
+      closeTopLayer(resetDialog);
+    }
+  });
+}
 
 function getCurrentActiveDate() {
   return isScrubbing && simulatedDate ? simulatedDate : new Date();
+}
+
+function sanitizeTransitionId(rawId) {
+  return String(rawId).replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+
+function withViewTransition(updateDOM) {
+  if (!document.startViewTransition) {
+    updateDOM();
+    return;
+  }
+  document.startViewTransition(updateDOM);
+}
+
+// Zarządzanie powiadomieniami (Popover manual + czytniki ekranu)
+let activeToastTimer = null;
+let lastSrMessage = '';
+
+function announceForScreenReader(message) {
+  const text = message === lastSrMessage ? `${message}\u00A0` : message;
+  lastSrMessage = message;
+  if (typeof document.ariaNotify === 'function') {
+    document.ariaNotify(message);
+    return;
+  }
+  srAnnouncerEl.textContent = '';
+  requestAnimationFrame(() => {
+    srAnnouncerEl.textContent = text;
+  });
+}
+
+function showToast(message, tone = 'info') {
+  clearTimeout(activeToastTimer);
+  toastRegionEl.replaceChildren();
+
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.dataset.tone = tone;
+  toast.setAttribute('popover', 'manual');
+
+  const textSpan = document.createElement('span');
+  textSpan.textContent = message;
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'toast-close';
+  closeBtn.setAttribute('aria-label', 'Zamknij powiadomienie');
+  closeBtn.textContent = '✕';
+
+  const dismiss = async () => {
+    clearTimeout(activeToastTimer);
+    await closeTopLayer(toast, 'hidePopover');
+    toast.remove();
+  };
+
+  closeBtn.addEventListener('click', dismiss);
+
+  toast.append(textSpan, closeBtn);
+  toastRegionEl.appendChild(toast);
+  toast.showPopover?.();
+  announceForScreenReader(message);
+
+  // Pauza auto-zamykania, gdy użytkownik najedzie lub skupi focus wewnątrz powiadomienia
+  const scheduleAutoDismiss = () => {
+    clearTimeout(activeToastTimer);
+    activeToastTimer = setTimeout(() => {
+      if (!toast.matches(':hover, :focus-within')) {
+        dismiss();
+      }
+    }, 4000);
+  };
+
+  toast.addEventListener('pointerleave', scheduleAutoDismiss);
+  toast.addEventListener('focusout', scheduleAutoDismiss);
+  scheduleAutoDismiss();
+}
+
+// Kopiowanie czasu (Invoker Command --copy + fallback click)
+const copyTimers = new WeakMap();
+let lastCopySrMessage = '';
+
+async function copyElementText(button, target) {
+  const text = target.innerText.trim();
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    reportCopy(button, true);
+  } catch {
+    reportCopy(button, false);
+  }
+}
+
+function reportCopy(button, ok) {
+  const tip = button.nextElementSibling;
+  clearTimeout(copyTimers.get(button));
+  button.removeAttribute('data-copied');
+  button.removeAttribute('data-failed');
+
+  let message = ok ? 'Skopiowano' : 'Błąd kopiowania';
+  if (message === lastCopySrMessage) message += '\u00A0';
+  lastCopySrMessage = message;
+
+  tip.textContent = '';
+  void button.offsetWidth;
+  button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+  requestAnimationFrame(() => {
+    tip.textContent = message;
+  });
+
+  copyTimers.set(button, setTimeout(() => {
+    button.removeAttribute('data-copied');
+    button.removeAttribute('data-failed');
+    tip.textContent = '';
+  }, 2000));
+}
+
+// Obsługa 2-stanowego przełącznika motywu (zgodna z dark-mode-toggle)
+function getSystemScheme() {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function getEffectiveScheme() {
+  const content = colorSchemeMeta.content;
+  if (content === 'light' || content === 'dark') return content;
+  return getSystemScheme();
+}
+
+function toggleColorScheme() {
+  const target = getEffectiveScheme() === 'dark' ? 'light' : 'dark';
+  const system = getSystemScheme();
+
+  if (target === system) {
+    try { localStorage.removeItem('color-scheme'); } catch {}
+    colorSchemeMeta.content = 'light dark';
+  } else {
+    try { localStorage.setItem('color-scheme', target); } catch {}
+    colorSchemeMeta.content = target;
+  }
 }
 
 // Inicjalizacja
@@ -82,17 +297,12 @@ function init() {
   setInterval(updateClock, 1000);
 }
 
-// Bezpieczne ładowanie ustawień
 function loadSettings() {
   try {
     const savedCities = localStorage.getItem('world_clock_cities');
-    if (savedCities) {
-      activeCities = JSON.parse(savedCities);
-    } else {
-      activeCities = [...DEFAULT_CITIES];
-    }
-  } catch (e) {
-    activeCities = [...DEFAULT_CITIES];
+    activeCities = savedCities ? JSON.parse(savedCities) : structuredClone(DEFAULT_CITIES);
+  } catch {
+    activeCities = structuredClone(DEFAULT_CITIES);
   }
 
   try {
@@ -101,7 +311,7 @@ function loadSettings() {
       is24HourFormat = savedFormat === '24h';
       updateFormatButtons();
     }
-  } catch (e) {
+  } catch {
     is24HourFormat = true;
   }
 }
@@ -123,26 +333,51 @@ function saveFormat() {
 }
 
 function updateFormatButtons() {
-  formatToggleButtons.forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.format === (is24HourFormat ? '24h' : '12h'));
+  const targetFormat = is24HourFormat ? '24h' : '12h';
+  formatToggleButtons.forEach((btn) => {
+    const active = btn.dataset.format === targetFormat;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
   });
 }
 
-// Uzupełnienie rozwijanej listy miast
 function populateCityDropdown() {
-  citySelectEl.innerHTML = '<option value="" disabled selected>➕ Wybierz miasto do dodania...</option>';
-  AVAILABLE_CITIES.forEach(city => {
+  const placeholder = citySelectEl.querySelector('option[disabled]');
+  const options = AVAILABLE_CITIES.map((city) => {
     const option = document.createElement('option');
     option.value = JSON.stringify(city);
     option.textContent = `${city.name} (${city.country}) – ${city.timeZone}`;
-    citySelectEl.appendChild(option);
+    return option;
   });
+
+  // Zachowanie ewentualnego <button><selectedcontent> dla appearance: base-select
+  const existingButton = citySelectEl.querySelector('button');
+  const nodes = [];
+  if (existingButton) nodes.push(existingButton);
+  if (placeholder) nodes.push(placeholder);
+  nodes.push(...options);
+  citySelectEl.replaceChildren(...nodes);
 }
 
-// Konfiguracja zdarzeń
+function syncSliderCSS(totalMinutes) {
+  timeSlider.style.setProperty('--attr-min', timeSlider.min || '0');
+  timeSlider.style.setProperty('--attr-max', timeSlider.max || '1439');
+  timeSlider.style.setProperty('--control-value', String(totalMinutes));
+}
+
+function applyResetToDefaults() {
+  withViewTransition(() => {
+    activeCities = structuredClone(DEFAULT_CITIES);
+    saveCities();
+    renderClocksGrid(getCurrentActiveDate());
+  });
+  updateClock();
+  showToast('Przywrócono domyślną listę stref czasowych.', 'success');
+}
+
 function setupEventListeners() {
-  // Przełączanie 24h / 12h
-  formatToggleButtons.forEach(btn => {
+  // Przełącznik 24h / 12h
+  formatToggleButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       is24HourFormat = btn.dataset.format === '24h';
       updateFormatButtons();
@@ -151,64 +386,115 @@ function setupEventListeners() {
     });
   });
 
+  // Przełącznik motywu i synchronizacja między kartami
+  themeToggleBtn.addEventListener('click', toggleColorScheme);
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'color-scheme') {
+      colorSchemeMeta.content = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'light dark';
+    }
+  });
+
   // Dodawanie miasta
   addCityBtn.addEventListener('click', () => {
-    if (!citySelectEl.value) return;
-    const selected = JSON.parse(citySelectEl.value);
-    
-    const exists = activeCities.some(c => c.timeZone === selected.timeZone && c.name === selected.name);
-    if (exists) {
-      alert(`Miasto ${selected.name} znajduje się już na Twojej liście.`);
+    if (!citySelectEl.value) {
+      showToast('Wybierz miasto z listy przed dodaniem.', 'warning');
+      citySelectEl.focus();
       return;
     }
 
-    activeCities.push({
-      id: 'city_' + Date.now(),
-      name: selected.name,
-      country: selected.country,
-      timeZone: selected.timeZone
-    });
+    const selected = JSON.parse(citySelectEl.value);
+    const exists = activeCities.some((c) => c.timeZone === selected.timeZone && c.name === selected.name);
+    if (exists) {
+      showToast(`Miasto ${selected.name} znajduje się już na Twojej liście.`, 'warning');
+      return;
+    }
 
-    saveCities();
-    renderClocksGrid(getCurrentActiveDate());
-    updateClock();
-    citySelectEl.selectedIndex = 0;
-  });
-
-  // Przywracanie domyślnych
-  resetDefaultBtn.addEventListener('click', () => {
-    if (confirm('Czy na pewno chcesz przywrócić domyślną listę zegarów?')) {
-      activeCities = [...DEFAULT_CITIES];
+    withViewTransition(() => {
+      activeCities.push({
+        id: `city_${Date.now()}_${++cardIdCounter}`,
+        name: selected.name,
+        country: selected.country,
+        timeZone: selected.timeZone,
+      });
       saveCities();
       renderClocksGrid(getCurrentActiveDate());
-      updateClock();
+    });
+
+    updateClock();
+    citySelectEl.selectedIndex = 0;
+    showToast(`Dodano strefę: ${selected.name}.`, 'success');
+  });
+
+  // Fallback dla Invoker Commands (show-modal i --copy)
+  if (!('commandForElement' in HTMLButtonElement.prototype)) {
+    resetDefaultBtn.addEventListener('click', () => {
+      resetDialog.showModal();
+    });
+  }
+
+  if ('CommandEvent' in window) {
+    document.addEventListener('command', (event) => {
+      if (event.command === '--copy') {
+        copyElementText(event.source, event.target);
+      }
+    }, true);
+  } else {
+    document.addEventListener('click', (event) => {
+      if (event.defaultPrevented) return;
+      const button = event.target.closest('button[command="--copy"]');
+      if (!button) return;
+      const target = document.getElementById(button.getAttribute('commandfor'));
+      if (target) copyElementText(button, target);
+    });
+  }
+
+  // Obsługa natywnego <dialog> przywracania domyślnych
+  resetDialog.addEventListener('cancel', (event) => {
+    if (!supportsTopLayerExit()) {
+      event.preventDefault();
+      closeTopLayer(resetDialog);
     }
   });
+
+  resetDialog.addEventListener('close', () => {
+    const action = resetDialog.returnValue;
+    resetDialog.returnValue = '';
+    if (action === 'confirm') {
+      applyResetToDefaults();
+    }
+  });
+
+  emptyResetBtn.addEventListener('click', applyResetToDefaults);
 
   // Obsługa symulatora czasu
   timeSlider.addEventListener('input', (e) => {
     isScrubbing = true;
-    liveIndicatorEl.textContent = '⏸ SYMULACJA';
-    liveIndicatorEl.style.color = '#fbbf24';
-    liveIndicatorEl.style.borderColor = 'rgba(251, 191, 36, 0.4)';
-    liveIndicatorEl.style.background = 'rgba(251, 191, 36, 0.1)';
-    resetScrubberBtn.style.display = 'inline-block';
+    liveIndicatorEl.dataset.mode = 'simulation';
+    liveIndicatorTextEl.textContent = 'Symulacja';
+    resetScrubberBtn.hidden = false;
 
     const totalMinutes = parseInt(e.target.value, 10);
+    syncSliderCSS(totalMinutes);
+
     const hours = Math.floor(totalMinutes / 60);
     const minutes = totalMinutes % 60;
-    
+
     const now = new Date();
-    const utcYear = now.getUTCFullYear();
-    const utcMonth = now.getUTCMonth();
-    const utcDateNum = now.getUTCDate();
-    
-    simulatedDate = new Date(Date.UTC(utcYear, utcMonth, utcDateNum, hours, minutes, 0));
-    
+    simulatedDate = new Date(Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+      hours,
+      minutes,
+      0
+    ));
+
     const formattedHour = String(hours).padStart(2, '0');
     const formattedMin = String(minutes).padStart(2, '0');
-    scrubberValueLabel.textContent = `Symulacja UTC: ${formattedHour}:${formattedMin}`;
-    
+    const timeText = `${formattedHour}:${formattedMin} UTC`;
+    scrubberValueLabel.textContent = `Symulacja: ${timeText}`;
+    timeSlider.setAttribute('aria-valuetext', timeText);
+
     updateClock();
   });
 
@@ -216,12 +502,11 @@ function setupEventListeners() {
   resetScrubberBtn.addEventListener('click', () => {
     isScrubbing = false;
     simulatedDate = null;
-    liveIndicatorEl.textContent = '● LIVE';
-    liveIndicatorEl.style.color = '#34d399';
-    liveIndicatorEl.style.borderColor = 'rgba(16, 185, 129, 0.3)';
-    liveIndicatorEl.style.background = 'rgba(16, 185, 129, 0.15)';
-    resetScrubberBtn.style.display = 'none';
+    liveIndicatorEl.dataset.mode = 'live';
+    liveIndicatorTextEl.textContent = 'Na żywo';
+    resetScrubberBtn.hidden = true;
     scrubberValueLabel.textContent = 'Czas bieżący (Tryb na żywo)';
+    timeSlider.setAttribute('aria-valuetext', 'Czas bieżący');
     updateClock();
   });
 }
@@ -238,11 +523,10 @@ function getTimeZoneOffsetMinutes(timeZone, refDate) {
         hour: 'numeric',
         minute: 'numeric',
         second: 'numeric',
-        hourCycle: 'h23'
+        hourCycle: 'h23',
       }).formatToParts(refDate);
 
-      const map = {};
-      parts.forEach(p => map[p.type] = p.value);
+      const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
       return Date.UTC(
         parseInt(map.year, 10),
         parseInt(map.month, 10) - 1,
@@ -253,182 +537,177 @@ function getTimeZoneOffsetMinutes(timeZone, refDate) {
       );
     };
 
-    const targetMs = getWallClockUTC(timeZone);
-    const utcMs = getWallClockUTC('UTC');
-    return Math.round((targetMs - utcMs) / 60000);
-  } catch (err) {
+    return Math.round((getWallClockUTC(timeZone) - getWallClockUTC('UTC')) / 60000);
+  } catch {
     return 0;
   }
 }
 
-// Formatowanie plakietki przesunięcia względem UTC
 function formatOffsetBadge(offsetMinutes) {
   if (offsetMinutes === 0) return { text: '±0h (Czas UTC)', type: 'equal' };
-  
+
   const sign = offsetMinutes > 0 ? '+' : '-';
   const absMinutes = Math.abs(offsetMinutes);
   const hours = Math.floor(absMinutes / 60);
   const mins = absMinutes % 60;
-  
+
   const formattedText = mins === 0
     ? `${sign}${hours}h względem UTC`
     : `${sign}${hours}h ${mins}m wzgl. UTC`;
-    
+
   return {
     text: formattedText,
-    type: offsetMinutes > 0 ? 'ahead' : 'behind'
+    type: offsetMinutes > 0 ? 'ahead' : 'behind',
   };
 }
 
-// Główna funkcja odświeżająca zegary
 function updateClock() {
   const now = getCurrentActiveDate();
 
-  // 1. Aktualizacja Głównego Zegara UTC
   const utcHours = now.getUTCHours();
   const utcMinutes = now.getUTCMinutes();
   const utcSeconds = now.getUTCSeconds();
 
-  // Pasek postępu i slider
   const totalDaySeconds = utcHours * 3600 + utcMinutes * 60 + utcSeconds;
   const dayPercent = ((totalDaySeconds / 86400) * 100).toFixed(1);
   utcDayPercentEl.textContent = `${dayPercent}%`;
-  utcProgressFillEl.style.width = `${dayPercent}%`;
+  utcProgressEl.value = totalDaySeconds;
 
   if (!isScrubbing) {
-    timeSlider.value = utcHours * 60 + utcMinutes;
+    const totalMinutes = utcHours * 60 + utcMinutes;
+    timeSlider.value = totalMinutes;
+    syncSliderCSS(totalMinutes);
   }
 
-  // Ikona słońca/księżyca dla UTC
-  utcDayNightIconEl.textContent = (utcHours >= 6 && utcHours < 18) ? '☀️' : '🌙';
+  const isUtcDay = utcHours >= 6 && utcHours < 18;
+  utcDayNightPillEl.dataset.period = isUtcDay ? 'day' : 'night';
+  utcDayNightIconEl.textContent = isUtcDay ? '☀️' : '🌙';
+  utcDayNightLabelEl.textContent = isUtcDay ? 'Dzień UTC' : 'Noc UTC';
 
-  // Formatowanie godziny UTC
   utcClockEl.textContent = formatTime(now, 'UTC');
+  utcClockEl.dateTime = now.toISOString();
 
-  // Formatowanie daty UTC
   const utcDateFormatter = new Intl.DateTimeFormat('pl-PL', {
     timeZone: 'UTC',
     weekday: 'long',
     year: 'numeric',
     month: 'long',
-    day: 'numeric'
+    day: 'numeric',
   });
   const dateFormatted = utcDateFormatter.format(now);
   utcDateEl.textContent = dateFormatted.charAt(0).toUpperCase() + dateFormatted.slice(1);
+  utcDateEl.dateTime = now.toISOString().slice(0, 10);
 
-  // 2. Aktualizacja Kart Miast Światowych
   renderClocksGrid(now);
 }
 
-// Formatowanie czasu (z uwzględnieniem 12h/24h)
 function formatTime(date, timeZone) {
-  const options = {
+  return new Intl.DateTimeFormat('pl-PL', {
     timeZone,
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
-    hour12: !is24HourFormat
-  };
-  return new Intl.DateTimeFormat('pl-PL', options).format(date);
+    hour12: !is24HourFormat,
+  }).format(date);
 }
 
-// Renderowanie siatki zegarów
 function renderClocksGrid(currentDate = getCurrentActiveDate()) {
   clocksCountEl.textContent = `${activeCities.length} ${pluralizeCities(activeCities.length)}`;
+  emptyStateEl.hidden = activeCities.length > 0;
 
-  // Jeśli liczba elementów się różni, przebuduj strukturę DOM
-  if (clocksGridEl.children.length !== activeCities.length) {
+  const domIds = Array.from(clocksGridEl.children, (el) => el.dataset.id);
+  const needsRebuild =
+    domIds.length !== activeCities.length ||
+    activeCities.some((city, i) => domIds[i] !== city.id);
+
+  if (needsRebuild) {
     rebuildCardsDOM();
   }
 
-  // Aktualizacja danych w kartach
   activeCities.forEach((city, index) => {
     const card = clocksGridEl.children[index];
     if (!card) return;
 
     try {
-      // Czas w danym mieście
-      const timeStr = formatTime(currentDate, city.timeZone);
-      card.querySelector('.card-time').textContent = timeStr;
+      const timeEl = card.querySelector('.card-time');
+      timeEl.textContent = formatTime(currentDate, city.timeZone);
+      timeEl.dateTime = currentDate.toISOString();
 
-      // Data w danym mieście
       const dateFormatter = new Intl.DateTimeFormat('pl-PL', {
         timeZone: city.timeZone,
         weekday: 'short',
         day: 'numeric',
-        month: 'short'
+        month: 'short',
       });
-      card.querySelector('.card-date').textContent = dateFormatter.format(currentDate);
+      const dateEl = card.querySelector('.card-date');
+      dateEl.textContent = dateFormatter.format(currentDate);
+      dateEl.dateTime = currentDate.toISOString().slice(0, 10);
 
-      // Różnica strefy względem UTC
       const offsetMinutes = getTimeZoneOffsetMinutes(city.timeZone, currentDate);
       const offsetInfo = formatOffsetBadge(offsetMinutes);
-      
+
       const badgeEl = card.querySelector('.card-diff-badge');
       badgeEl.textContent = offsetInfo.text;
       badgeEl.className = `card-diff-badge ${offsetInfo.type}`;
 
-      // Wyznaczenie pory doby (Dzień / Noc)
       const parts = new Intl.DateTimeFormat('en-US', {
         timeZone: city.timeZone,
         hour: 'numeric',
-        hourCycle: 'h23'
+        hourCycle: 'h23',
       }).formatToParts(currentDate);
-      const localHour = parseInt(parts.find(p => p.type === 'hour').value, 10);
-      
+      const localHour = parseInt(parts.find((p) => p.type === 'hour').value, 10);
+
       const isDay = localHour >= 6 && localHour < 19;
       const dayNightEl = card.querySelector('.card-daynight-tag');
-      dayNightEl.className = `card-daynight-tag ${isDay ? 'day' : 'night'}`;
-      dayNightEl.innerHTML = isDay ? '☀️ Dzień' : '🌙 Noc';
-
-    } catch (err) {
+      dayNightEl.dataset.period = isDay ? 'day' : 'night';
+      dayNightEl.querySelector('.daynight-symbol').textContent = isDay ? '☀️' : '🌙';
+      dayNightEl.querySelector('.daynight-label').textContent = isDay ? 'Dzień' : 'Noc';
+    } catch {
       card.querySelector('.card-time').textContent = 'Błąd strefy';
     }
   });
 }
 
-// Przebudowa struktury kart DOM
 function rebuildCardsDOM() {
-  clocksGridEl.innerHTML = '';
+  const fragment = document.createDocumentFragment();
+
   activeCities.forEach((city) => {
-    const card = document.createElement('div');
-    card.className = 'clock-card';
+    const clone = cardTemplate.content.cloneNode(true);
+    const card = clone.querySelector('.clock-card');
+    const safeId = sanitizeTransitionId(city.id);
+    const timeId = `time-${safeId}`;
+
     card.dataset.id = city.id;
+    card.style.viewTransitionName = `clock-${safeId}`;
 
-    card.innerHTML = `
-      <div class="card-top">
-        <div class="city-info">
-          <h3>${city.name}</h3>
-          <span class="country-name">${city.country} &bull; ${city.timeZone}</span>
-        </div>
-        <div class="card-actions">
-          <button class="btn-remove" title="Usuń ${city.name}">✕</button>
-        </div>
-      </div>
-      <div class="card-body">
-        <div class="card-time">--:--:--</div>
-        <div class="card-date">--</div>
-      </div>
-      <div class="card-footer">
-        <span class="card-diff-badge">UTC</span>
-        <span class="card-daynight-tag">☀️ Dzień</span>
-      </div>
-    `;
+    card.querySelector('.card-city-name').textContent = city.name;
+    card.querySelector('.country-name').textContent = `${city.country} • ${city.timeZone}`;
 
-    // Bezpieczne usuwanie po ID
-    card.querySelector('.btn-remove').addEventListener('click', () => {
-      removeCityById(city.id);
-    });
+    const timeEl = card.querySelector('.card-time');
+    timeEl.id = timeId;
 
-    clocksGridEl.appendChild(card);
+    const copyBtn = card.querySelector('.copy-button-card');
+    copyBtn.setAttribute('commandfor', timeId);
+    copyBtn.setAttribute('aria-label', `Kopiuj czas dla: ${city.name}`);
+
+    const removeBtn = card.querySelector('.btn-remove');
+    removeBtn.setAttribute('aria-label', `Usuń strefę ${city.name}`);
+    removeBtn.addEventListener('click', () => removeCityById(city.id, city.name));
+
+    fragment.appendChild(clone);
   });
+
+  clocksGridEl.replaceChildren(fragment);
 }
 
-function removeCityById(cityId) {
-  activeCities = activeCities.filter(c => c.id !== cityId);
-  saveCities();
-  renderClocksGrid(getCurrentActiveDate());
+function removeCityById(cityId, cityName) {
+  withViewTransition(() => {
+    activeCities = activeCities.filter((c) => c.id !== cityId);
+    saveCities();
+    renderClocksGrid(getCurrentActiveDate());
+  });
   updateClock();
+  showToast(`Usunięto strefę: ${cityName}.`);
 }
 
 function pluralizeCities(count) {
@@ -437,6 +716,4 @@ function pluralizeCities(count) {
   return 'stref';
 }
 
-// Start
-document.addEventListener('DOMContentLoaded', init);
-
+init();

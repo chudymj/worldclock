@@ -3,6 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem('color-scheme');
+      if (savedScheme === 'light' || savedScheme === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch {}
+  </script>
+  <meta name="text-scale" content="scale">
   <title>Zegar Światowy (Baza UTC)</title>
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -10,11 +20,19 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
+  <a href="#main-heading" class="skip-link visually-hidden">Przejdź do treści głównej</a>
+
   <div class="app-container">
-    <!-- Header -->
     <header class="app-header">
       <div class="logo-area">
-        <div class="logo-icon">🌐</div>
+        <div class="logo-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M3 12h18"></path>
+            <path d="M12 3a13.5 13.5 0 0 1 0 18"></path>
+            <path d="M12 3a13.5 13.5 0 0 0 0 18"></path>
+          </svg>
+        </div>
         <div>
           <h1>Zegar Światowy</h1>
           <p class="subtitle">Główny punkt odniesienia: <strong>UTC (Coordinated Universal Time)</strong></p>
@@ -22,95 +40,207 @@
       </div>
 
       <div class="header-controls">
-        <div class="toggle-group" id="format-toggle" title="Format czasu">
-          <button type="button" class="btn-toggle active" data-format="24h">24h</button>
-          <button type="button" class="btn-toggle" data-format="12h">12h</button>
+        <div class="toggle-group" id="format-toggle" role="group" aria-label="Format czasu">
+          <button type="button" class="btn-toggle active" data-format="24h" aria-pressed="true">24h</button>
+          <button type="button" class="btn-toggle" data-format="12h" aria-pressed="false">12h</button>
         </div>
+
+        <button type="button" id="theme-toggle" class="btn-icon-toggle" title="Zmień motyw kolorystyczny">
+          <span class="theme-option-to-light">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2"></path>
+              <path d="M12 20v2"></path>
+              <path d="m4.93 4.93 1.41 1.41"></path>
+              <path d="m17.66 17.66 1.41 1.41"></path>
+              <path d="M2 12h2"></path>
+              <path d="M20 12h2"></path>
+              <path d="m6.34 17.66-1.41 1.41"></path>
+              <path d="m19.07 4.93-1.41 1.41"></path>
+            </svg>
+            <span class="visually-hidden">Przełącz na jasny motyw</span>
+          </span>
+          <span class="theme-option-to-dark">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span class="visually-hidden">Przełącz na ciemny motyw</span>
+          </span>
+        </button>
       </div>
     </header>
 
-    <!-- Main UTC Showcase -->
-    <section class="utc-hero-section">
-      <div class="utc-card">
-        <div class="utc-badge-row">
-          <span class="badge primary-badge">
-            <span class="pulse-dot"></span> BAZOWY CZAS ŚWIATOWY
-          </span>
-          <span class="badge offset-badge">UTC ±00:00</span>
-          <span class="badge live-badge" id="live-indicator">● LIVE</span>
-        </div>
+    <main id="main-content" class="app-main">
+      <!-- Main UTC Showcase -->
+      <section class="utc-hero-section" aria-labelledby="main-heading">
+        <h2 id="main-heading" class="visually-hidden" tabindex="-1">Bazowy czas światowy UTC</h2>
+        <div class="utc-card">
+          <div class="utc-badge-row">
+            <span class="badge primary-badge">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              Bazowy czas światowy
+            </span>
+            <span class="badge offset-badge">UTC ±00:00</span>
+            <span class="badge status-badge" id="live-indicator" data-mode="live">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span class="status-text">Na żywo</span>
+            </span>
+          </div>
 
-        <div class="utc-content">
-          <div class="utc-time-display" id="utc-clock">00:00:00</div>
-          <div class="utc-date-display" id="utc-date">Ładowanie daty...</div>
-        </div>
-
-        <div class="utc-footer">
-          <div class="day-progress-container">
-            <div class="day-progress-label">
-              <span>Postęp doby UTC:</span>
-              <span id="utc-day-percent">0%</span>
+          <div class="utc-content">
+            <div class="utc-time-row">
+              <time class="utc-time-display" id="utc-clock" datetime="">00:00:00</time>
+              <span class="copy">
+                <button type="button" class="copy-button" command="--copy" commandfor="utc-clock" aria-label="Kopiuj aktualny czas UTC">
+                  <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                  </svg>
+                  <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 6 9 17l-5-5"></path>
+                  </svg>
+                </button>
+                <span class="tip" role="status"></span>
+              </span>
             </div>
-            <div class="progress-bar">
-              <div class="progress-fill" id="utc-progress-fill"></div>
+            <time class="utc-date-display" id="utc-date" datetime="">Ładowanie daty...</time>
+          </div>
+
+          <div class="utc-footer">
+            <div class="day-progress-container">
+              <div class="day-progress-label" id="utc-progress-label">
+                <span>Postęp doby UTC</span>
+                <span id="utc-day-percent">0%</span>
+              </div>
+              <progress id="utc-progress" max="86400" value="0" aria-labelledby="utc-progress-label"></progress>
+            </div>
+            <div class="day-night-pill" id="utc-daynight-pill" data-period="day">
+              <span class="day-night-icon" id="utc-daynight-icon" aria-hidden="true">☀️</span>
+              <span class="day-night-label" id="utc-daynight-label">Dzień UTC</span>
             </div>
           </div>
-          <div class="day-night-icon" id="utc-daynight-icon" title="Pora doby UTC">☀️</div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Toolbar: Search / Add City / Time Scrubber -->
-    <section class="toolbar-section">
-      <div class="search-and-add">
-        <div class="select-wrapper">
-          <select id="city-select">
-            <option value="" disabled selected>➕ Dodaj strefę / miasto do listy...</option>
-            <!-- Opcje generowane dynamicznie w JS -->
-          </select>
+      <!-- Toolbar: Add City & Time Scrubber -->
+      <section class="toolbar-section" aria-label="Narzędzia stref czasowych">
+        <div class="search-and-add">
+          <div class="select-field">
+            <label for="city-select" class="visually-hidden">Wybierz miasto lub strefę czasową</label>
+            <select id="city-select" name="city" class="brand-select">
+              <button type="button">
+                <selectedcontent></selectedcontent>
+              </button>
+              <option value="" disabled selected>Wybierz strefę / miasto do dodania...</option>
+            </select>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" id="add-city-btn" class="btn btn-primary">Dodaj strefę</button>
+            <button type="button" id="reset-default-btn" class="btn btn-secondary" command="show-modal" commandfor="reset-dialog">Przywróć domyślne</button>
+          </div>
         </div>
-        <button id="add-city-btn" class="btn btn-primary">Dodaj strefę</button>
-        <button id="reset-default-btn" class="btn btn-secondary" title="Przywróć domyślne miasta">Przywróć domyślne</button>
-      </div>
 
-      <!-- Quick interactive time scrubber -->
-      <div class="scrubber-card">
-        <div class="scrubber-header">
-          <label for="time-slider">
-            <strong>🕒 Symulator / Przesuwanie czasu:</strong>
-            <span id="scrubber-value-label">Czas bieżący (Tryb na żywo)</span>
-          </label>
-          <button id="reset-scrubber-btn" class="btn-small" style="display: none;">Wróć do czasu rzeczywistego</button>
+        <div class="scrubber-card">
+          <div class="scrubber-header">
+            <label for="time-slider" class="scrubber-title">
+              <span aria-hidden="true">🕒</span>
+              <strong>Symulator czasu UTC:</strong>
+              <span id="scrubber-value-label">Czas bieżący (Tryb na żywo)</span>
+            </label>
+            <button type="button" id="reset-scrubber-btn" class="btn-small" hidden>Wróć do czasu rzeczywistego</button>
+          </div>
+          <input type="range" id="time-slider" min="0" max="1439" step="1" value="0" aria-valuetext="Czas bieżący">
+          <div class="scrubber-markers" aria-hidden="true">
+            <span>00:00</span>
+            <span>06:00</span>
+            <span>12:00</span>
+            <span>18:00</span>
+            <span>23:59</span>
+          </div>
         </div>
-        <input type="range" id="time-slider" min="0" max="1439" step="1" value="0">
-        <div class="scrubber-markers">
-          <span>00:00</span>
-          <span>06:00</span>
-          <span>12:00 (Południe)</span>
-          <span>18:00</span>
-          <span>23:59</span>
+      </section>
+
+      <!-- World Clocks Grid -->
+      <section class="clocks-section" aria-labelledby="clocks-section-heading">
+        <div class="section-header">
+          <h2 id="clocks-section-heading">Wybrane strefy czasowe</h2>
+          <span class="clocks-count" id="clocks-count">6 stref</span>
         </div>
-      </div>
-    </section>
 
-    <!-- World Clocks Grid -->
-    <section class="clocks-section">
-      <div class="section-header">
-        <h2>Wybrane strefy czasowe</h2>
-        <span class="clocks-count" id="clocks-count">6 miast</span>
-      </div>
+        <div class="clocks-grid" id="clocks-grid"></div>
 
-      <div class="clocks-grid" id="clocks-grid">
-        <!-- Karty zegarów generowane w JS -->
-      </div>
-    </section>
+        <div class="empty-state" id="empty-state" hidden>
+          <p>Brak wybranych stref czasowych na liście.</p>
+          <button type="button" id="empty-reset-btn" class="btn btn-primary">Przywróć domyślne miasta</button>
+        </div>
+      </section>
+    </main>
 
-    <!-- Footer -->
     <footer class="app-footer">
       <p>Czas uniwersalny (UTC) nie stosuje czasu letniego/zimowego (DST), dzięki czemu służy jako stały wzorzec dla lotnictwa, sieci i nawigacji.</p>
     </footer>
   </div>
 
-  <script src="app.js"></script>
+  <!-- Card Template -->
+  <template id="clock-card-template">
+    <article class="clock-card">
+      <header class="card-top">
+        <div class="city-info">
+          <h3 class="card-city-name"></h3>
+          <p class="country-name"></p>
+        </div>
+        <div class="card-actions">
+          <span class="copy">
+            <button type="button" class="copy-button copy-button-card" command="--copy">
+              <svg class="icon-copy" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+              </svg>
+              <svg class="icon-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+            </button>
+            <span class="tip" role="status"></span>
+          </span>
+          <button type="button" class="btn-remove">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18"></path>
+              <path d="m6 6 12 12"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <time class="card-time" datetime="">--:--:--</time>
+        <time class="card-date" datetime="">--</time>
+      </div>
+
+      <footer class="card-footer">
+        <span class="card-diff-badge">UTC</span>
+        <span class="card-daynight-tag" data-period="day">
+          <span class="daynight-symbol" aria-hidden="true">☀️</span>
+          <span class="daynight-label">Dzień</span>
+        </span>
+      </footer>
+    </article>
+  </template>
+
+  <!-- Native Modal Dialog for Confirmation -->
+  <dialog id="reset-dialog" aria-labelledby="reset-dialog-title" closedby="any">
+    <h1 id="reset-dialog-title">Przywrócić domyślną listę zegarów?</h1>
+    <p class="dialog-description">Twoja bieżąca lista stref zostanie zastąpiona domyślnym zestawem (Warszawa, Londyn, Nowy Jork, Tokio, Sydney, Los Angeles).</p>
+    <form method="dialog" class="dialog-actions">
+      <button value="cancel" class="btn btn-secondary" autofocus>Anuluj</button>
+      <button value="confirm" class="btn btn-danger">Przywróć domyślne</button>
+    </form>
+  </dialog>
+
+  <!-- Popover Toast Region & Live Region Fallback -->
+  <div role="region" aria-label="Powiadomienia" id="toast-region" class="toast-region"></div>
+  <p class="visually-hidden">Komunikaty systemowe</p>
+  <div id="sr-announcer" aria-live="polite" class="visually-hidden"></div>
+
+  <script type="module" src="app.js"></script>
 </body>
 </html>
