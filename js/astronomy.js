@@ -471,6 +471,151 @@ export function toMaidenheadLocator(lat, lon) {
 }
 
 /**
+ * Konwersja lokatora Maidenhead (4 lub 6 znaków) na współrzędne (lat, lon).
+ */
+export function fromMaidenheadLocator(raw) {
+  const clean = String(raw || '').trim().toUpperCase();
+  const match = clean.match(/^([A-R]{2})([0-9]{2})([A-X]{2})?$/);
+  if (!match) return null;
+
+  const A = 'A'.charCodeAt(0);
+  const fLon = match[1].charCodeAt(0) - A;
+  const fLat = match[1].charCodeAt(1) - A;
+  const sLon = parseInt(match[2][0], 10);
+  const sLat = parseInt(match[2][1], 10);
+
+  let lon = -180 + fLon * 20 + sLon * 2;
+  let lat = -90 + fLat * 10 + sLat * 1;
+
+  if (match[3]) {
+    const subLon = match[3].charCodeAt(0) - A;
+    const subLat = match[3].charCodeAt(1) - A;
+    lon += (subLon + 0.5) * (2 / 24);
+    lat += (subLat + 0.5) * (1 / 24);
+  } else {
+    lon += 1.0;
+    lat += 0.5;
+  }
+
+  return {
+    grid: match[3] ? `${match[1]}${match[2]}${match[3].toLowerCase()}` : `${match[1]}${match[2]}`,
+    lat: Number(lat.toFixed(2)),
+    lon: Number(lon.toFixed(2)),
+  };
+}
+
+export const HAM_PREFIXES = {
+  SP: { name: 'Polska (SP)', lat: 52.23, lon: 21.01, timeZone: 'Europe/Warsaw' },
+  SQ: { name: 'Polska (SQ)', lat: 52.23, lon: 21.01, timeZone: 'Europe/Warsaw' },
+  DL: { name: 'Niemcy (DL)', lat: 51.16, lon: 10.45, timeZone: 'Europe/Berlin' },
+  OK: { name: 'Czechy (OK)', lat: 50.08, lon: 14.44, timeZone: 'Europe/Prague' },
+  OM: { name: 'Słowacja (OM)', lat: 48.15, lon: 17.11, timeZone: 'Europe/Bratislava' },
+  G: { name: 'Anglia (G)', lat: 51.51, lon: -0.13, timeZone: 'Europe/London' },
+  F: { name: 'Francja (F)', lat: 48.86, lon: 2.35, timeZone: 'Europe/Paris' },
+  I: { name: 'Włochy (I)', lat: 41.90, lon: 12.50, timeZone: 'Europe/Rome' },
+  EA: { name: 'Hiszpania (EA)', lat: 40.42, lon: -3.70, timeZone: 'Europe/Madrid' },
+  CT: { name: 'Portugalia (CT)', lat: 38.72, lon: -9.14, timeZone: 'Europe/Lisbon' },
+  OH: { name: 'Finlandia (OH)', lat: 60.17, lon: 24.94, timeZone: 'Europe/Helsinki' },
+  SM: { name: 'Szwecja (SM)', lat: 59.33, lon: 18.07, timeZone: 'Europe/Stockholm' },
+  LA: { name: 'Norwegia (LA)', lat: 59.91, lon: 10.75, timeZone: 'Europe/Oslo' },
+  TF: { name: 'Islandia (TF)', lat: 64.15, lon: -21.94, timeZone: 'Atlantic/Reykjavik' },
+  UR: { name: 'Ukraina (UR)', lat: 50.45, lon: 30.52, timeZone: 'Europe/Kyiv' },
+  W: { name: 'USA Wschód (W/K)', lat: 40.71, lon: -74.01, timeZone: 'America/New_York' },
+  K: { name: 'USA Wschód (K)', lat: 40.71, lon: -74.01, timeZone: 'America/New_York' },
+  W6: { name: 'USA Zachód (W6)', lat: 37.77, lon: -122.42, timeZone: 'America/Los_Angeles' },
+  KH6: { name: 'Hawaje (KH6)', lat: 21.31, lon: -157.86, timeZone: 'Pacific/Honolulu' },
+  VE: { name: 'Kanada (VE)', lat: 43.65, lon: -79.38, timeZone: 'America/Toronto' },
+  PY: { name: 'Brazylia (PY)', lat: -22.91, lon: -43.17, timeZone: 'America/Sao_Paulo' },
+  LU: { name: 'Argentyna (LU)', lat: -34.60, lon: -58.38, timeZone: 'America/Argentina/Buenos_Aires' },
+  ZS: { name: 'RPA (ZS)', lat: -26.20, lon: 28.05, timeZone: 'Africa/Johannesburg' },
+  '4X': { name: 'Izrael (4X)', lat: 32.08, lon: 34.78, timeZone: 'Asia/Jerusalem' },
+  A6: { name: 'ZEA (A6)', lat: 25.20, lon: 55.27, timeZone: 'Asia/Dubai' },
+  VU: { name: 'Indie (VU)', lat: 28.61, lon: 77.21, timeZone: 'Asia/Kolkata' },
+  JA: { name: 'Japonia (JA)', lat: 35.68, lon: 139.69, timeZone: 'Asia/Tokyo' },
+  HL: { name: 'Korea Płd. (HL)', lat: 37.57, lon: 126.98, timeZone: 'Asia/Seoul' },
+  VK: { name: 'Australia (VK)', lat: -33.87, lon: 151.21, timeZone: 'Australia/Sydney' },
+  ZL: { name: 'Nowa Zelandia (ZL)', lat: -36.85, lon: 174.76, timeZone: 'Pacific/Auckland' },
+};
+
+/**
+ * Analiza propagacji i oświetlenia na trasie ortodromicznej QTH ↔ DX.
+ */
+export function analyzeHfPath(date, lat1, lon1, lat2, lon2) {
+  const p1 = lat1 * DEG;
+  const l1 = lon1 * DEG;
+  const p2 = lat2 * DEG;
+  const l2 = lon2 * DEG;
+
+  const v1 = [Math.cos(p1) * Math.cos(l1), Math.cos(p1) * Math.sin(l1), Math.sin(p1)];
+  const v2 = [Math.cos(p2) * Math.cos(l2), Math.cos(p2) * Math.sin(l2), Math.sin(p2)];
+  const dot = Math.max(-1, Math.min(1, v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]));
+  const omega = Math.acos(dot);
+
+  const samplePoints = [];
+  const steps = 6;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    let lat = lat1;
+    let lon = lon1;
+    if (omega > 1e-4) {
+      const sinO = Math.sin(omega);
+      const a = Math.sin((1 - t) * omega) / sinO;
+      const b = Math.sin(t * omega) / sinO;
+      const x = a * v1[0] + b * v2[0];
+      const y = a * v1[1] + b * v2[1];
+      const z = a * v1[2] + b * v2[2];
+      lat = Math.atan2(z, Math.hypot(x, y)) * RAD;
+      lon = Math.atan2(y, x) * RAD;
+    }
+    samplePoints.push(getSolarPositionAt(date, lat, lon).altitudeDeg);
+  }
+
+  const sunlitCount = samplePoints.filter((alt) => alt > 0).length;
+  const daySharePct = Math.round((sunlitCount / samplePoints.length) * 100);
+  const qthAlt = samplePoints[0];
+  const midAlt = samplePoints[Math.floor(samplePoints.length / 2)];
+  const dxAlt = samplePoints[samplePoints.length - 1];
+
+  const qthGreyline = Math.abs(qthAlt) <= 6;
+  const dxGreyline = Math.abs(dxAlt) <= 6;
+
+  let pathCondition = 'Mieszana (dzień/noc)';
+  let bandsHint = '20m · 30m · 40m';
+
+  if (qthGreyline || dxGreyline) {
+    pathCondition = qthGreyline && dxGreyline ? 'Podwójny Greyline!' : 'Okno Greyline (DX)';
+    bandsHint = '20m · 40m · 80m';
+  } else if (daySharePct >= 75) {
+    pathCondition = 'Trasa dzienna (F2)';
+    bandsHint = '10m · 12m · 15m · 20m';
+  } else if (daySharePct <= 25) {
+    pathCondition = 'Trasa nocna';
+    bandsHint = '40m · 80m · 160m';
+  }
+
+  // Najbliższe przejście terminatora na QTH lub DX (w ciągu najbliższych 24h)
+  const nextEvents = [];
+  for (const [label, lt, ln] of [['QTH', lat1, lon1], ['DX', lat2, lon2]]) {
+    for (let dayOffset = 0; dayOffset <= 1; dayOffset++) {
+      const ref = new Date(date.getTime() + dayOffset * 86400000);
+      const ev = getSolarEventsUTC(ref, lt, ln);
+      if (ev.sunrise && ev.sunrise > date) nextEvents.push({ label: `${label} wschód`, at: ev.sunrise });
+      if (ev.sunset && ev.sunset > date) nextEvents.push({ label: `${label} zachód`, at: ev.sunset });
+    }
+  }
+  nextEvents.sort((a, b) => a.at.getTime() - b.at.getTime());
+  const nextGreyline = nextEvents[0] || null;
+
+  return {
+    daySharePct,
+    midAlt,
+    pathCondition,
+    bandsHint,
+    nextGreyline,
+  };
+}
+
+/**
  * Odległość ortodromiczna (km) i azymut Short/Long Path dla krótkofalowców.
  */
 export function getBearingAndDistance(lat1, lon1, lat2, lon2) {

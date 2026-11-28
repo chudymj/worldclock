@@ -6,7 +6,9 @@ import {
   WORLD_CONTINENT_PATHS,
 } from './js/tz-data.js';
 import {
-  NCDXF_BEACONS,
+  HAM_PREFIXES,
+  analyzeHfPath,
+  fromMaidenheadLocator,
   getBearingAndDistance,
   getDayOfYearUTC,
   getLunarDailyEvents,
@@ -39,8 +41,9 @@ let is24HourFormat = true;
 let isScrubbing = false;
 let simulatedDate = null;
 let selectedDxId = '';
+let customDxTarget = null;
 let selectedTideStationId = 'gdansk';
-let manualBeaconOffset = 0;
+let spaceWeatherText = 'SFI -- · Kp --';
 let cardIdCounter = 0;
 
 // Elementy DOM
@@ -122,17 +125,16 @@ const hamSpDegEl = document.getElementById('ham-sp-deg');
 const hamLpDegEl = document.getElementById('ham-lp-deg');
 const hamDxKmEl = document.getElementById('ham-dx-km');
 const hamDxTimeEl = document.getElementById('ham-dx-time');
+const hamSpaceWeatherEl = document.getElementById('ham-space-weather');
+const hamLocatorFormEl = document.getElementById('ham-locator-form');
+const hamGridInputEl = document.getElementById('ham-grid-input');
+const hamGridClearBtn = document.getElementById('ham-grid-clear-btn');
+const hamPathConditionEl = document.getElementById('ham-path-condition');
+const hamPathSunlightEl = document.getElementById('ham-path-sunlight');
+const hamBandsHintEl = document.getElementById('ham-bands-hint');
+const hamNextGreylineEl = document.getElementById('ham-next-greyline');
 const hamBeaconCountdownEl = document.getElementById('ham-beacon-countdown');
-const hamBeaconBandSelectEl = document.getElementById('ham-beacon-band-select');
-const hamBeaconPrevBtn = document.getElementById('ham-beacon-prev');
-const hamBeaconNextBtn = document.getElementById('ham-beacon-next-btn');
-const hamBeaconLiveBtn = document.getElementById('ham-beacon-live-btn');
-const hamBeaconCallEl = document.getElementById('ham-beacon-call');
 const hamBeaconGridEl = document.getElementById('ham-beacon-grid');
-const hamBeaconQthEl = document.getElementById('ham-beacon-qth');
-const hamBeaconProgressEl = document.getElementById('ham-beacon-progress');
-const hamBeaconBearingEl = document.getElementById('ham-beacon-bearing');
-const hamBeaconNextEl = document.getElementById('ham-beacon-next');
 
 // Zakładka Wędkarz i Pływy
 const anglerLocationMetaEl = document.getElementById('angler-location-meta');
@@ -1029,9 +1031,14 @@ function updateHamRadioPanel(now) {
     hamGreylineStatusEl.textContent = 'Noc (pasma dolne 80m–40m)';
   }
 
-  // DX Target azymut + trasa na mapie KF
+  // DX Target azymut + trasa na mapie KF + analiza propagacji
   const pool = activeCities.length ? activeCities : FEATURED_CITIES;
-  const dx = pool.find((c) => (c.id || c.name) === selectedDxId) || pool[0];
+  const dxFromList = pool.find((c) => (c.id || c.name) === selectedDxId) || pool[0];
+  const dx = customDxTarget || dxFromList;
+
+  hamGridClearBtn.hidden = !customDxTarget;
+  hamSpaceWeatherEl.textContent = spaceWeatherText;
+
   if (dx) {
     const zCoord = IANA_ZONES.find((z) => z[0] === dx.timeZone);
     const dxLat = typeof dx.lat === 'number' && dx.lat !== 0 ? dx.lat : (zCoord?.[2] ?? 0);
@@ -1041,36 +1048,54 @@ function updateHamRadioPanel(now) {
     hamSpDegEl.textContent = `${path.shortPathDeg}°`;
     hamLpDegEl.textContent = `${path.longPathDeg}°`;
     hamDxKmEl.textContent = `${path.distanceKm.toLocaleString('pl-PL')} km`;
-    hamDxTimeEl.textContent = formatTime(now, dx.timeZone);
+    hamDxTimeEl.textContent = dx.timeZone ? formatTime(now, dx.timeZone) : formatLatLon(dxLat, dxLon);
     hamBearingNeedleEl.style.transform = `rotate(${path.shortPathDeg}deg)`;
 
     mapDxPinEl.setAttribute('cx', (dxLon + 180).toFixed(2));
     mapDxPinEl.setAttribute('cy', (90 - dxLat).toFixed(2));
     mapDxPathEl.setAttribute('d', buildGreatCirclePathD(lat, lon, dxLat, dxLon));
+
+    // Propagacja trasy (Option 1)
+    const prop = analyzeHfPath(now, lat, lon, dxLat, dxLon);
+    hamPathConditionEl.textContent = prop.pathCondition;
+    hamPathSunlightEl.textContent = `${prop.daySharePct}% trasy w słońcu`;
+    hamBandsHintEl.textContent = prop.bandsHint;
+    if (prop.nextGreyline) {
+      const diffMin = Math.max(1, Math.round((prop.nextGreyline.at.getTime() - now.getTime()) / 60000));
+      const hh = Math.floor(diffMin / 60);
+      const mm = diffMin % 60;
+      const inText = hh > 0 ? `za ${hh}h ${mm}m` : `za ${mm}m`;
+      hamNextGreylineEl.textContent = `${prop.nextGreyline.label} (${inText})`;
+    } else {
+      hamNextGreylineEl.textContent = '--';
+    }
   }
 
-  // NCDXF Beacons (wybrane pasmo z listy + ręczne przełączanie slotów ◀ / ▶)
+  // Pełnopasmowa siatka NCDXF / IARU u dołu
   const ncdxf = getNcdxfActiveBeacon(now);
-  const bandIdx = parseInt(hamBeaconBandSelectEl.value, 10) || 0;
-  const liveSlotForBand = (ncdxf.slotIndex + 18 - bandIdx) % 18;
-  const shownSlot = ((liveSlotForBand + manualBeaconOffset) % 18 + 18) % 18;
-  const nextSlot = (shownSlot + 1) % 18;
-  const beacon = NCDXF_BEACONS[shownSlot];
-  const nextBeacon = NCDXF_BEACONS[nextSlot];
+  hamBeaconCountdownEl.textContent = `Slot #${ncdxf.slotIndex + 1}/18 · zmiana za ${ncdxf.secondsLeftInSlot} s`;
 
-  const isManual = manualBeaconOffset !== 0;
-  hamBeaconLiveBtn.hidden = !isManual;
-  hamBeaconCountdownEl.textContent = isManual
-    ? `Podgląd #${shownSlot + 1}/18 (ręczny)`
-    : `Slot #${shownSlot + 1}/18 · ${ncdxf.secondsLeftInSlot} s`;
-  hamBeaconCallEl.textContent = beacon.call;
-  hamBeaconGridEl.textContent = `Lokator: ${beacon.grid}`;
-  hamBeaconQthEl.textContent = beacon.qth;
-  hamBeaconProgressEl.value = isManual ? 10 : ncdxf.secondsLeftInSlot;
+  const beaconFrag = document.createDocumentFragment();
+  ncdxf.bandMap.forEach((entry, idx) => {
+    const cell = document.createElement('div');
+    cell.className = `beacon-cell${idx === 0 ? ' primary-band' : ''}`;
 
-  const beaconPath = getBearingAndDistance(lat, lon, beacon.lat, beacon.lon);
-  hamBeaconBearingEl.textContent = `${beaconPath.shortPathDeg}° · ${beaconPath.distanceKm.toLocaleString('pl-PL')} km`;
-  hamBeaconNextEl.textContent = `${nextBeacon.call} (${nextBeacon.qth})`;
+    const bandEl = document.createElement('span');
+    bandEl.className = 'beacon-band';
+    bandEl.textContent = entry.band;
+
+    const callEl = document.createElement('strong');
+    callEl.className = 'beacon-call';
+    callEl.textContent = entry.beacon.call;
+
+    const qthEl = document.createElement('span');
+    qthEl.className = 'beacon-qth';
+    qthEl.textContent = `${entry.beacon.qth} (${entry.beacon.grid})`;
+
+    cell.append(bandEl, callEl, qthEl);
+    beaconFrag.appendChild(cell);
+  });
+  hamBeaconGridEl.replaceChildren(beaconFrag);
 }
 
 function buildGreatCirclePathD(lat1, lon1, lat2, lon2) {
@@ -1507,29 +1532,49 @@ function setupEventListeners() {
     quickCitySelectEl.selectedIndex = 0;
   });
 
-  // Selektory DX, pasma radiolatarni i stacji pływowej
+  // Selektory DX, szybki lokator/prefiks oraz stacje pływowe
   hamDxSelectEl.addEventListener('change', () => {
+    customDxTarget = null;
+    hamGridInputEl.value = '';
     selectedDxId = hamDxSelectEl.value;
     updateHamRadioPanel(getCurrentActiveDate());
   });
 
-  hamBeaconBandSelectEl.addEventListener('change', () => {
-    manualBeaconOffset = 0;
-    updateHamRadioPanel(getCurrentActiveDate());
+  hamLocatorFormEl.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (e.isComposing) return;
+    const raw = hamGridInputEl.value.trim().toUpperCase();
+    if (!raw) return;
+
+    const parsedGrid = fromMaidenheadLocator(raw);
+    if (parsedGrid) {
+      const zone = findNearestIanaZone(parsedGrid.lat, parsedGrid.lon);
+      customDxTarget = {
+        name: `Lokator ${parsedGrid.grid}`,
+        lat: parsedGrid.lat,
+        lon: parsedGrid.lon,
+        timeZone: zone.timeZone,
+      };
+      updateHamRadioPanel(getCurrentActiveDate());
+      showToast(`Namierzono lokator ${parsedGrid.grid} (${zone.timeZone})`, 'success');
+      return;
+    }
+
+    const keys = Object.keys(HAM_PREFIXES).toSorted((a, b) => b.length - a.length);
+    const matchedKey = keys.find((k) => raw === k || raw.startsWith(k));
+    if (matchedKey) {
+      customDxTarget = { ...HAM_PREFIXES[matchedKey] };
+      updateHamRadioPanel(getCurrentActiveDate());
+      showToast(`Namierzono prefiks ${matchedKey}: ${customDxTarget.name}`, 'success');
+      return;
+    }
+
+    showToast('Podaj poprawny lokator (np. FN30as, JN48) lub prefiks (np. JA, VK, DL).', 'warning');
   });
 
-  hamBeaconPrevBtn.addEventListener('click', () => {
-    manualBeaconOffset = (manualBeaconOffset - 1 + 18) % 18;
-    updateHamRadioPanel(getCurrentActiveDate());
-  });
-
-  hamBeaconNextBtn.addEventListener('click', () => {
-    manualBeaconOffset = (manualBeaconOffset + 1) % 18;
-    updateHamRadioPanel(getCurrentActiveDate());
-  });
-
-  hamBeaconLiveBtn.addEventListener('click', () => {
-    manualBeaconOffset = 0;
+  hamGridClearBtn.addEventListener('click', () => {
+    customDxTarget = null;
+    hamGridInputEl.value = '';
     updateHamRadioPanel(getCurrentActiveDate());
   });
 
@@ -1579,6 +1624,38 @@ function pluralizeCities(count) {
   return 'stref';
 }
 
+async function fetchSpaceWeather() {
+  try {
+    const [kRes, fRes] = await Promise.all([
+      fetch('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json', { signal: AbortSignal.timeout(3500) }),
+      fetch('https://services.swpc.noaa.gov/json/f107_cm_flux.json', { signal: AbortSignal.timeout(3500) }),
+    ]);
+    let kp = '--';
+    let sfi = '--';
+    if (kRes.ok) {
+      const kData = await kRes.json();
+      if (Array.isArray(kData) && kData.length > 0) {
+        const last = kData.at(-1);
+        const rawKp = typeof last === 'object' && last !== null && 'Kp' in last ? last.Kp : last?.[1];
+        const numKp = Number(rawKp);
+        if (Number.isFinite(numKp)) kp = numKp.toFixed(1);
+      }
+    }
+    if (fRes.ok) {
+      const fData = await fRes.json();
+      if (Array.isArray(fData) && fData.length > 0) {
+        const numSfi = Number(fData[0]?.flux);
+        if (Number.isFinite(numSfi)) sfi = Math.round(numSfi);
+      }
+    }
+    spaceWeatherText = `SFI ${sfi} · Kp ${kp}`;
+    updateHamRadioPanel(getCurrentActiveDate());
+  } catch {
+    spaceWeatherText = 'SFI/Kp: tryb offline';
+    hamSpaceWeatherEl.textContent = spaceWeatherText;
+  }
+}
+
 function init() {
   loadSettings();
   buildWorldMapBase();
@@ -1589,6 +1666,7 @@ function init() {
   setupTabs();
   setupEventListeners();
   updateAllViews();
+  fetchSpaceWeather();
   setInterval(updateAllViews, 1000);
 }
 

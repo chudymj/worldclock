@@ -368,50 +368,60 @@
                   </div>
                 </article>
 
-                <!-- NCDXF / IARU Beacon Network (3rd column compact card) -->
+                <!-- Propagation & Quick Maidenhead DX Card (3rd column) -->
                 <article class="instrument-card">
                   <header class="inst-header">
-                    <span class="micro-label">RADIOLATARNIE NCDXF / IARU</span>
-                    <span class="mono-meta" id="ham-beacon-countdown">Slot #--/18 · -- s</span>
+                    <span class="micro-label">PROPAGACJA I LOKATOR DX</span>
+                    <span class="mono-meta" id="ham-space-weather">SFI -- · Kp --</span>
                   </header>
 
-                  <div class="dx-selector-row">
-                    <label for="ham-beacon-band-select" class="field-label">Pasmo (18 stacji · slot 10 s)</label>
-                    <select id="ham-beacon-band-select" class="compact-select">
-                      <option value="0" selected>20m — 14.100 MHz</option>
-                      <option value="1">17m — 18.110 MHz</option>
-                      <option value="2">15m — 21.150 MHz</option>
-                      <option value="3">12m — 24.930 MHz</option>
-                      <option value="4">10m — 28.200 MHz</option>
-                    </select>
-                  </div>
-
-                  <div class="beacon-active-box">
-                    <div class="beacon-nav-row">
-                      <button type="button" id="ham-beacon-prev" class="beacon-step-btn" aria-label="Poprzedni slot radiolatarni" title="Poprzedni slot">◀</button>
-                      <div class="beacon-center-info">
-                        <strong class="beacon-call-big mono-strong" id="ham-beacon-call">--</strong>
-                        <span class="muted-meta" id="ham-beacon-qth">--</span>
-                      </div>
-                      <button type="button" id="ham-beacon-next-btn" class="beacon-step-btn" aria-label="Następny slot radiolatarni" title="Następny slot">▶</button>
+                  <form id="ham-locator-form" class="dx-locator-form" autocomplete="off">
+                    <label for="ham-grid-input" class="field-label">Szybki lokator Maidenhead lub prefiks DXCC</label>
+                    <div class="locator-input-row">
+                      <input
+                        type="text"
+                        id="ham-grid-input"
+                        maxlength="8"
+                        placeholder="np. FN30as, JN48, JA, VK"
+                        autocorrect="off"
+                        autocapitalize="characters"
+                        spellcheck="false"
+                      >
+                      <button type="submit" class="btn-solid">Namierz</button>
+                      <button type="button" id="ham-grid-clear-btn" class="btn-outline" hidden>Z listy</button>
                     </div>
-                    <div class="beacon-meta-bar">
-                      <span class="mono-meta" id="ham-beacon-grid">--</span>
-                      <button type="button" id="ham-beacon-live-btn" class="btn-inline-reset" hidden>Wróć do LIVE</button>
-                    </div>
-                    <progress id="ham-beacon-progress" max="10" value="10" aria-label="Pozostały czas slotu radiolatarni"></progress>
-                  </div>
+                  </form>
 
                   <dl class="spec-list">
                     <div>
-                      <dt>Azymut / Dystans z QTH</dt>
-                      <dd id="ham-beacon-bearing">--° · -- km</dd>
+                      <dt>Warunki na trasie</dt>
+                      <dd id="ham-path-condition">--</dd>
                     </div>
                     <div>
-                      <dt>Następna na paśmie</dt>
-                      <dd id="ham-beacon-next">--</dd>
+                      <dt>Oświetlenie trasy</dt>
+                      <dd id="ham-path-sunlight">--%</dd>
+                    </div>
+                    <div>
+                      <dt>Sugerowane pasma KF</dt>
+                      <dd id="ham-bands-hint" class="mono-strong">--</dd>
+                    </div>
+                    <div>
+                      <dt>Najbliższy Greyline</dt>
+                      <dd id="ham-next-greyline">--</dd>
                     </div>
                   </dl>
+                </article>
+
+                <!-- NCDXF / IARU Beacon Network (full-width bottom strip) -->
+                <article class="instrument-card inst-card-wide">
+                  <header class="inst-header">
+                    <span class="micro-label">RADIOLATARNIE NCDXF / IARU (CYKL 3-MINUTOWY · SLOTY 10 s)</span>
+                    <span class="mono-meta" id="ham-beacon-countdown">Slot #--/18 · zmiana za -- s</span>
+                  </header>
+                  <p class="muted-meta inst-note">
+                    Wszystkie 18 stacji dzieli jedną częstotliwość na danym paśmie (TDMA w UTC). Aktualnie nadające radiolatarnie:
+                  </p>
+                  <div class="beacon-grid" id="ham-beacon-grid"></div>
                 </article>
               </div>
             </div>
