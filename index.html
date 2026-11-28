@@ -13,7 +13,7 @@
     } catch {}
   </script>
   <meta name="text-scale" content="scale">
-  <title>Chronometr UTC · Zegar Światowy, Pływy, Księżyc i Radio</title>
+  <title>Chronometr UTC · Zegar Światowy, KF, Pływy i Księżyc</title>
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -141,10 +141,10 @@
         <div class="tablist-wrap">
           <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Karty instrumentów">
             <button type="button" role="tab" id="tab-zones" aria-selected="true" focusgroupstart data-panel="panel-zones">
-              Strefy i Mapa
+              Zegar i Strefy
             </button>
             <button type="button" role="tab" id="tab-radio" aria-selected="false" tabindex="-1" data-panel="panel-radio">
-              Krótkofalowiec
+              Krótkofalowiec (KF)
             </button>
             <button type="button" role="tab" id="tab-angler" aria-selected="false" tabindex="-1" data-panel="panel-angler">
               Wędkarz i Pływy
@@ -156,11 +156,10 @@
         </div>
 
         <div class="tab-panels">
-          <!-- TAB 1: ZONES & WORLD MAP -->
+          <!-- TAB 1: ZONES & SEARCH -->
           <div role="tabpanel" id="panel-zones" aria-labelledby="tab-zones">
             <div class="tab-panel-body">
-              <!-- Search + Map Explorer -->
-              <div class="map-explorer-grid">
+              <div class="zones-toolbar-grid">
                 <div class="search-column">
                   <search>
                     <form id="location-search-form" class="search-form" autocomplete="off">
@@ -182,62 +181,38 @@
                     </form>
                   </search>
 
+                  <div class="quick-select-row">
+                    <label for="quick-city-select" class="visually-hidden">Szybki wybór z listy popularnych miast</label>
+                    <select id="quick-city-select" class="compact-select">
+                      <option value="" disabled selected>Lub wybierz z listy popularnych miast...</option>
+                    </select>
+                    <button type="button" id="quick-add-btn" class="btn-solid">Dodaj z listy</button>
+                  </div>
+
                   <div class="search-status-line" id="search-status-line">
-                    Wpisz min. 2 znaki (baza lokalna 312 stref IANA + wyszukiwanie miast online) lub kliknij punkt na mapie.
+                    Wpisz min. 2 znaki (312 stref IANA offline + geokodowanie miast online) lub wybierz z listy.
                   </div>
 
                   <ul class="search-results" id="search-results" aria-label="Wyniki wyszukiwania lokalizacji"></ul>
-
-                  <div class="selected-point-box" id="selected-point-box">
-                    <div class="selected-point-header">
-                      <span class="micro-label">WYBRANY PUNKT NA MAPIE / Z LISTY</span>
-                      <span class="mono-meta" id="picked-coords">52.23°N, 21.01°E</span>
-                    </div>
-                    <div class="selected-point-main">
-                      <div>
-                        <strong id="picked-name">Warszawa</strong>
-                        <p class="muted-meta" id="picked-tz">Europe/Warsaw · UTC+1</p>
-                      </div>
-                      <div class="picked-time-readout">
-                        <time id="picked-local-time">--:--:--</time>
-                      </div>
-                    </div>
-                    <div class="selected-point-actions">
-                      <button type="button" id="picked-add-clock-btn" class="btn-solid">Dodaj do zegarów</button>
-                      <button type="button" id="picked-set-qth-btn" class="btn-outline">Ustaw jako punkt obserwacji (QTH)</button>
-                    </div>
-                  </div>
                 </div>
 
-                <!-- Interactive World Map with Solar Terminator -->
-                <div class="map-column">
-                  <div class="map-header">
-                    <span class="micro-label">MAPA STREF I LINIA DNIA / NOCY (KLIKNIJ DOWOLNY PUNKT)</span>
-                    <span class="mono-meta" id="map-hover-readout">Najedź kursorem na mapę</span>
+                <div class="selected-point-box" id="selected-point-box">
+                  <div class="selected-point-header">
+                    <span class="micro-label">WYBRANA LOKALIZACJA</span>
+                    <span class="mono-meta" id="picked-coords">52.23°N, 21.01°E</span>
                   </div>
-                  <div class="world-map-frame">
-                    <svg
-                      id="world-map-svg"
-                      viewBox="0 0 360 180"
-                      role="img"
-                      aria-label="Interaktywna mapa świata z linią dnia i nocy oraz znacznikami stref czasowych"
-                    >
-                      <g id="map-grid-lines"></g>
-                      <g id="map-continents"></g>
-                      <polygon id="map-night-terminator" points=""></polygon>
-                      <circle id="map-subsolar-marker" cx="180" cy="90" r="2.2"></circle>
-                      <g id="map-city-pins"></g>
-                      <g id="map-qth-crosshair" transform="translate(201.01, 37.77)">
-                        <circle r="3.4" class="qth-ring"></circle>
-                        <line x1="-6" y1="0" x2="6" y2="0"></line>
-                        <line x1="0" y1="-6" x2="0" y2="6"></line>
-                      </g>
-                    </svg>
+                  <div class="selected-point-main">
+                    <div>
+                      <strong id="picked-name">Warszawa (Polska)</strong>
+                      <p class="muted-meta" id="picked-tz">Europe/Warsaw · UTC +1h</p>
+                    </div>
+                    <div class="picked-time-readout">
+                      <time id="picked-local-time">--:--:--</time>
+                    </div>
                   </div>
-                  <div class="map-legend">
-                    <span><i class="legend-swatch swatch-day" aria-hidden="true"></i> Dzień</span>
-                    <span><i class="legend-swatch swatch-night" aria-hidden="true"></i> Noc (cień słoneczny)</span>
-                    <span><i class="legend-swatch swatch-qth" aria-hidden="true"></i> Aktywne QTH / punkt obserwacji</span>
+                  <div class="selected-point-actions">
+                    <button type="button" id="picked-add-clock-btn" class="btn-solid">Dodaj do zegarów</button>
+                    <button type="button" id="picked-set-qth-btn" class="btn-outline">Ustaw jako punkt obserwacji (QTH)</button>
                   </div>
                 </div>
               </div>
@@ -256,15 +231,59 @@
               <div class="clocks-grid" id="clocks-grid"></div>
 
               <div class="empty-state" id="empty-state" hidden>
-                <p>Lista wybranych stref jest pusta. Wybierz miasto z mapy lub wyszukiwarki powyżej.</p>
+                <p>Lista wybranych stref jest pusta. Wybierz miasto z wyszukiwarki, listy lub mapy w sekcji KF.</p>
                 <button type="button" id="empty-reset-btn" class="btn-solid">Przywróć domyślne strefy</button>
               </div>
             </div>
           </div>
 
-          <!-- TAB 2: HAM RADIO / KRÓTKOFALOWIEC -->
+          <!-- TAB 2: HAM RADIO / KRÓTKOFALOWIEC (KF) WITH GREYLINE WORLD MAP -->
           <div role="tabpanel" id="panel-radio" aria-labelledby="tab-radio" hidden="until-found">
             <div class="tab-panel-body">
+              <!-- Interactive Greyline World Map in KF -->
+              <article class="instrument-card inst-card-wide">
+                <header class="inst-header">
+                  <span class="micro-label">MAPA GREYLINE · LINIA CIENIA SŁONECZNEGO I TRASA DX (KLIKNIJ MAPĘ, ABY WYBRAĆ PUNKT)</span>
+                  <span class="mono-meta" id="map-hover-readout">Najedź kursorem na mapę</span>
+                </header>
+
+                <div class="world-map-frame">
+                  <svg
+                    id="world-map-svg"
+                    viewBox="0 0 360 180"
+                    role="img"
+                    aria-label="Interaktywna mapa świata KF z linią cienia słonecznego, pozycją QTH i trasą DX"
+                  >
+                    <g id="map-grid-lines"></g>
+                    <g id="map-continents"></g>
+                    <polygon id="map-night-terminator" points=""></polygon>
+                    <path id="map-dx-path" d=""></path>
+                    <circle id="map-subsolar-marker" cx="180" cy="90" r="2.2"></circle>
+                    <g id="map-city-pins"></g>
+                    <circle id="map-dx-pin" cx="106" cy="49" r="2.4"></circle>
+                    <g id="map-qth-crosshair" transform="translate(201.01, 37.77)">
+                      <circle r="3.6" class="qth-ring"></circle>
+                      <line x1="-6" y1="0" x2="6" y2="0"></line>
+                      <line x1="0" y1="-6" x2="0" y2="6"></line>
+                    </g>
+                  </svg>
+                </div>
+
+                <div class="kf-map-footer">
+                  <div class="map-legend">
+                    <span><i class="legend-swatch swatch-day" aria-hidden="true"></i> Dzień</span>
+                    <span><i class="legend-swatch swatch-night" aria-hidden="true"></i> Noc (cień słoneczny / Greyline)</span>
+                    <span><i class="legend-swatch swatch-qth" aria-hidden="true"></i> QTH stacji bazowej</span>
+                    <span><i class="legend-swatch swatch-dx" aria-hidden="true"></i> Cel DX i ortodroma</span>
+                  </div>
+                  <div class="kf-map-actions">
+                    <span class="mono-meta" id="kf-map-picked-label">Punkt: Warszawa (KO02mf)</span>
+                    <button type="button" id="kf-set-qth-btn" class="btn-outline">Ustaw jako QTH</button>
+                    <button type="button" id="kf-add-clock-btn" class="btn-solid">Dodaj do zegarów</button>
+                  </div>
+                </div>
+              </article>
+
               <div class="instrument-grid">
                 <!-- QTH & Solar Telemetry -->
                 <article class="instrument-card">

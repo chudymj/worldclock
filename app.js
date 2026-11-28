@@ -70,6 +70,8 @@ const tabPanels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
 const searchFormEl = document.getElementById('location-search-form');
 const locationSearchInput = document.getElementById('location-search');
 const geoLocateBtn = document.getElementById('geo-locate-btn');
+const quickCitySelectEl = document.getElementById('quick-city-select');
+const quickAddBtn = document.getElementById('quick-add-btn');
 const searchStatusLine = document.getElementById('search-status-line');
 const searchResultsEl = document.getElementById('search-results');
 
@@ -84,10 +86,15 @@ const worldMapSvg = document.getElementById('world-map-svg');
 const mapGridLinesEl = document.getElementById('map-grid-lines');
 const mapContinentsEl = document.getElementById('map-continents');
 const mapNightTerminatorEl = document.getElementById('map-night-terminator');
+const mapDxPathEl = document.getElementById('map-dx-path');
+const mapDxPinEl = document.getElementById('map-dx-pin');
 const mapSubsolarEl = document.getElementById('map-subsolar-marker');
 const mapCityPinsEl = document.getElementById('map-city-pins');
 const mapQthCrosshairEl = document.getElementById('map-qth-crosshair');
 const mapHoverReadoutEl = document.getElementById('map-hover-readout');
+const kfMapPickedLabelEl = document.getElementById('kf-map-picked-label');
+const kfSetQthBtn = document.getElementById('kf-set-qth-btn');
+const kfAddClockBtn = document.getElementById('kf-add-clock-btn');
 
 // Siatka zegarów i dialog resetu
 const clocksGridEl = document.getElementById('clocks-grid');
@@ -606,6 +613,25 @@ function updatePickedLocationPanel() {
   pickedNameEl.textContent = `${pickedLocation.name}${pickedLocation.country ? ` (${pickedLocation.country})` : ''}`;
   pickedTzEl.textContent = `${pickedLocation.timeZone} · ${offset.text}`;
   pickedLocalTimeEl.textContent = formatTime(now, pickedLocation.timeZone);
+
+  if (kfMapPickedLabelEl) {
+    const grid = toMaidenheadLocator(pickedLocation.lat, pickedLocation.lon);
+    kfMapPickedLabelEl.textContent = `Punkt: ${pickedLocation.name} (${grid})`;
+  }
+}
+
+function populateQuickCitySelect() {
+  const placeholder = quickCitySelectEl.querySelector('option[disabled]');
+  const sorted = FEATURED_CITIES.toSorted((a, b) => a.name.localeCompare(b.name, 'pl'));
+  const options = sorted.map((city, idx) => {
+    const opt = document.createElement('option');
+    opt.value = String(idx);
+    opt.textContent = `${city.name} (${city.country}) — ${city.timeZone}`;
+    return opt;
+  });
+  quickCitySelectEl.dataset.sortedCount = String(sorted.length);
+  quickCitySelectEl._sortedCities = sorted;
+  quickCitySelectEl.replaceChildren(...(placeholder ? [placeholder, ...options] : options));
 }
 
 // Wyszukiwarka miejscowości (lokalna + Open-Meteo Geocoding API)
@@ -992,7 +1018,7 @@ function updateHamRadioPanel(now) {
     hamGreylineStatusEl.textContent = 'Noc (pasma dolne 80m–40m)';
   }
 
-  // DX Target azymut
+  // DX Target azymut + trasa na mapie KF
   const pool = activeCities.length ? activeCities : FEATURED_CITIES;
   const dx = pool.find((c) => (c.id || c.name) === selectedDxId) || pool[0];
   if (dx) {
@@ -1006,6 +1032,10 @@ function updateHamRadioPanel(now) {
     hamDxKmEl.textContent = `${path.distanceKm.toLocaleString('pl-PL')} km`;
     hamDxTimeEl.textContent = formatTime(now, dx.timeZone);
     hamBearingNeedleEl.style.transform = `rotate(${path.shortPathDeg}deg)`;
+
+    mapDxPinEl.setAttribute('cx', (dxLon + 180).toFixed(2));
+    mapDxPinEl.setAttribute('cy', (90 - dxLat).toFixed(2));
+    mapDxPathEl.setAttribute('d', buildGreatCirclePathD(lat, lon, dxLat, dxLon));
   }
 
   // NCDXF Beacons
@@ -1033,6 +1063,45 @@ function updateHamRadioPanel(now) {
     beaconFrag.appendChild(cell);
   });
   hamBeaconGridEl.replaceChildren(beaconFrag);
+}
+
+function buildGreatCirclePathD(lat1, lon1, lat2, lon2) {
+  const DEG = Math.PI / 180;
+  const RAD = 180 / Math.PI;
+  const p1 = lat1 * DEG;
+  const l1 = lon1 * DEG;
+  const p2 = lat2 * DEG;
+  const l2 = lon2 * DEG;
+
+  const v1 = [Math.cos(p1) * Math.cos(l1), Math.cos(p1) * Math.sin(l1), Math.sin(p1)];
+  const v2 = [Math.cos(p2) * Math.cos(l2), Math.cos(p2) * Math.sin(l2), Math.sin(p2)];
+  const dot = Math.max(-1, Math.min(1, v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]));
+  const omega = Math.acos(dot);
+  if (omega < 1e-4) return '';
+
+  const steps = 40;
+  const sinOmega = Math.sin(omega);
+  let d = '';
+  let prevX = null;
+
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const a = Math.sin((1 - t) * omega) / sinOmega;
+    const b = Math.sin(t * omega) / sinOmega;
+    const x = a * v1[0] + b * v2[0];
+    const y = a * v1[1] + b * v2[1];
+    const z = a * v1[2] + b * v2[2];
+
+    const lat = Math.atan2(z, Math.hypot(x, y)) * RAD;
+    const lon = Math.atan2(y, x) * RAD;
+    const svgX = lon + 180;
+    const svgY = 90 - lat;
+
+    const cmd = prevX === null || Math.abs(svgX - prevX) > 180 ? 'M' : 'L';
+    d += `${cmd} ${svgX.toFixed(1)} ${svgY.toFixed(1)} `;
+    prevX = svgX;
+  }
+  return d.trim();
 }
 
 // Wędkarz i Pływy
@@ -1404,9 +1473,31 @@ function setupEventListeners() {
     showToast(`Wybrano punkt na mapie: ${nearest.name} (${nearest.timeZone})`);
   });
 
-  // Przyciski wybranego punktu
+  // Przyciski wybranego punktu (Strefy i Mapa KF)
   pickedAddClockBtn.addEventListener('click', () => addCityToGrid(pickedLocation));
   pickedSetQthBtn.addEventListener('click', () => setObservationPoint(pickedLocation));
+  kfAddClockBtn.addEventListener('click', () => addCityToGrid(pickedLocation));
+  kfSetQthBtn.addEventListener('click', () => setObservationPoint(pickedLocation));
+
+  // Szybka lista wyboru miast
+  quickCitySelectEl.addEventListener('change', () => {
+    const idx = parseInt(quickCitySelectEl.value, 10);
+    const city = quickCitySelectEl._sortedCities?.[idx];
+    if (city) setPickedLocation(city);
+  });
+
+  quickAddBtn.addEventListener('click', () => {
+    const idx = parseInt(quickCitySelectEl.value, 10);
+    const city = quickCitySelectEl._sortedCities?.[idx];
+    if (!city) {
+      showToast('Wybierz miasto z listy obok przed kliknięciem.', 'warning');
+      quickCitySelectEl.focus();
+      return;
+    }
+    setPickedLocation(city);
+    addCityToGrid(city);
+    quickCitySelectEl.selectedIndex = 0;
+  });
 
   // Selektory DX i stacji pływowej
   hamDxSelectEl.addEventListener('change', () => {
@@ -1463,6 +1554,7 @@ function pluralizeCities(count) {
 function init() {
   loadSettings();
   buildWorldMapBase();
+  populateQuickCitySelect();
   populateDxSelector();
   populateTideStations();
   updateQthDisplays();
