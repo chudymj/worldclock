@@ -23,8 +23,35 @@ Aplikacja internetowa wyświetlająca czas na świecie z **czasem uniwersalnym (
   - Przełącznik formatu czasu w nagłówku.
 
 ## Uruchomienie
+
+### 1. Bezpośrednio w przeglądarce lub przez prosty serwer HTTP:
 Wystarczy otworzyć plik `index.html` w dowolnej przeglądarce internetowej (np. Chrome, Firefox, Safari, Edge), albo uruchomić lokalny serwer:
 ```bash
 python3 -m http.server 8000
 ```
 Następnie przejść pod adres `http://localhost:8000`.
+
+### 2. Za pomocą Docker Compose:
+```bash
+docker compose up -d --build
+```
+Aplikacja będzie dostępna pod adresem: `http://localhost:8081`.
+
+## Wdrożenie na serwerze VPS (np. pod adresem IP na porcie 8081)
+1. Skopiuj pliki projektu do katalogu `/opt/worldclock` na serwerze:
+   ```bash
+   rsync -avz --exclude '.git' ./ root@m-vps:/opt/worldclock/
+   # lub przez git:
+   # git clone https://github.com/chudymj/worldclock.git /opt/worldclock
+   ```
+2. Na serwerze upewnij się, że port 8081 jest otwarty w firewallu:
+   ```bash
+   sudo ufw allow 8081/tcp
+   ```
+3. Uruchom kontener:
+   ```bash
+   cd /opt/worldclock
+   docker compose up -d --build
+   ```
+4. Aplikacja jest dostępna pod adresem `http://<IP_SERWERA>:8081`.
+
