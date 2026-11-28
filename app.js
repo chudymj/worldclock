@@ -121,7 +121,13 @@ const hamLpDegEl = document.getElementById('ham-lp-deg');
 const hamDxKmEl = document.getElementById('ham-dx-km');
 const hamDxTimeEl = document.getElementById('ham-dx-time');
 const hamBeaconCountdownEl = document.getElementById('ham-beacon-countdown');
+const hamBeaconBandSelectEl = document.getElementById('ham-beacon-band-select');
+const hamBeaconCallEl = document.getElementById('ham-beacon-call');
 const hamBeaconGridEl = document.getElementById('ham-beacon-grid');
+const hamBeaconQthEl = document.getElementById('ham-beacon-qth');
+const hamBeaconProgressEl = document.getElementById('ham-beacon-progress');
+const hamBeaconBearingEl = document.getElementById('ham-beacon-bearing');
+const hamBeaconNextEl = document.getElementById('ham-beacon-next');
 
 // Zakładka Wędkarz i Pływy
 const anglerLocationMetaEl = document.getElementById('angler-location-meta');
@@ -1038,31 +1044,30 @@ function updateHamRadioPanel(now) {
     mapDxPathEl.setAttribute('d', buildGreatCirclePathD(lat, lon, dxLat, dxLon));
   }
 
-  // NCDXF Beacons
+  // NCDXF Beacons (wybrane pasmo z listy)
   const ncdxf = getNcdxfActiveBeacon(now);
-  hamBeaconCountdownEl.textContent = `Slot #${ncdxf.slotIndex + 1}/18 · zmiana za ${ncdxf.secondsLeftInSlot} s`;
+  const bandIdx = parseInt(hamBeaconBandSelectEl.value, 10) || 0;
+  const activeEntry = ncdxf.bandMap[bandIdx] || ncdxf.bandMap[0];
+  const beacon = activeEntry.beacon;
 
-  const beaconFrag = document.createDocumentFragment();
-  ncdxf.bandMap.forEach((entry, idx) => {
-    const cell = document.createElement('div');
-    cell.className = `beacon-cell${idx === 0 ? ' primary-band' : ''}`;
+  const activeBeaconSlot = (ncdxf.slotIndex + 18 - bandIdx) % 18;
+  const nextBeacon = ncdxf.bandMap[bandIdx]
+    ? (() => {
+        const nextSlot = (activeBeaconSlot + 1) % 18;
+        const future = new Date(now.getTime() + 10000);
+        return getNcdxfActiveBeacon(future).bandMap[bandIdx]?.beacon;
+      })()
+    : null;
 
-    const bandEl = document.createElement('span');
-    bandEl.className = 'beacon-band';
-    bandEl.textContent = entry.band;
+  hamBeaconCountdownEl.textContent = `Slot #${activeBeaconSlot + 1}/18 · ${ncdxf.secondsLeftInSlot} s`;
+  hamBeaconCallEl.textContent = beacon.call;
+  hamBeaconGridEl.textContent = beacon.grid;
+  hamBeaconQthEl.textContent = beacon.qth;
+  hamBeaconProgressEl.value = ncdxf.secondsLeftInSlot;
 
-    const callEl = document.createElement('strong');
-    callEl.className = 'beacon-call';
-    callEl.textContent = entry.beacon.call;
-
-    const qthEl = document.createElement('span');
-    qthEl.className = 'beacon-qth';
-    qthEl.textContent = `${entry.beacon.qth} (${entry.beacon.grid})`;
-
-    cell.append(bandEl, callEl, qthEl);
-    beaconFrag.appendChild(cell);
-  });
-  hamBeaconGridEl.replaceChildren(beaconFrag);
+  const beaconPath = getBearingAndDistance(lat, lon, beacon.lat, beacon.lon);
+  hamBeaconBearingEl.textContent = `${beaconPath.shortPathDeg}° · ${beaconPath.distanceKm.toLocaleString('pl-PL')} km`;
+  hamBeaconNextEl.textContent = nextBeacon ? `${nextBeacon.call} (${nextBeacon.qth})` : '--';
 }
 
 function buildGreatCirclePathD(lat1, lon1, lat2, lon2) {
@@ -1499,9 +1504,13 @@ function setupEventListeners() {
     quickCitySelectEl.selectedIndex = 0;
   });
 
-  // Selektory DX i stacji pływowej
+  // Selektory DX, pasma radiolatarni i stacji pływowej
   hamDxSelectEl.addEventListener('change', () => {
     selectedDxId = hamDxSelectEl.value;
+    updateHamRadioPanel(getCurrentActiveDate());
+  });
+
+  hamBeaconBandSelectEl.addEventListener('change', () => {
     updateHamRadioPanel(getCurrentActiveDate());
   });
 

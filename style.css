@@ -247,7 +247,7 @@
 
   .instrument-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20.5rem), 1fr));
     gap: 1rem;
   }
 
@@ -1554,10 +1554,27 @@
     flex: 1 1 12rem;
   }
 
-  .beacon-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
-    gap: 0.6rem;
+  .beacon-active-box {
+    background: var(--bg-recessed);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    padding: 0.65rem 0.8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .beacon-active-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .beacon-active-top > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
   }
 
   .beacon-cell {

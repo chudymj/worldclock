@@ -368,16 +368,46 @@
                   </div>
                 </article>
 
-                <!-- NCDXF / IARU Beacon Network -->
-                <article class="instrument-card inst-card-wide">
+                <!-- NCDXF / IARU Beacon Network (3rd column card with band selector) -->
+                <article class="instrument-card">
                   <header class="inst-header">
-                    <span class="micro-label">RADIOLATARNIE NCDXF / IARU (CYKL 3-MINUTOWY · SLOTY 10 s)</span>
-                    <span class="mono-meta" id="ham-beacon-countdown">Zmiana za -- s</span>
+                    <span class="micro-label">RADIOLATARNIE NCDXF / IARU</span>
+                    <span class="mono-meta" id="ham-beacon-countdown">Slot #--/18 · -- s</span>
                   </header>
-                  <p class="muted-meta inst-note">
-                    Synchronizowane co do sekundy z zegarem UTC. Kolejność nadawania na pasmach 20m–10m:
-                  </p>
-                  <div class="beacon-grid" id="ham-beacon-grid"></div>
+
+                  <div class="dx-selector-row">
+                    <label for="ham-beacon-band-select" class="field-label">Pasmo (sloty 10 s · cykl 3 min)</label>
+                    <select id="ham-beacon-band-select" class="compact-select">
+                      <option value="0" selected>20m — 14.100 MHz</option>
+                      <option value="1">17m — 18.110 MHz</option>
+                      <option value="2">15m — 21.150 MHz</option>
+                      <option value="3">12m — 24.930 MHz</option>
+                      <option value="4">10m — 28.200 MHz</option>
+                    </select>
+                  </div>
+
+                  <div class="beacon-active-box">
+                    <div class="beacon-active-top">
+                      <div>
+                        <span class="kpi-label">Aktualnie nadaje</span>
+                        <strong class="kpi-value mono-strong" id="ham-beacon-call">--</strong>
+                      </div>
+                      <span class="mono-meta" id="ham-beacon-grid">--</span>
+                    </div>
+                    <p class="muted-meta" id="ham-beacon-qth">--</p>
+                    <progress id="ham-beacon-progress" max="10" value="10" aria-label="Pozostały czas slotu radiolatarni"></progress>
+                  </div>
+
+                  <dl class="spec-list">
+                    <div>
+                      <dt>Azymut / Dystans z QTH</dt>
+                      <dd id="ham-beacon-bearing">--° · -- km</dd>
+                    </div>
+                    <div>
+                      <dt>Następna za chwilę</dt>
+                      <dd id="ham-beacon-next">--</dd>
+                    </div>
+                  </dl>
                 </article>
               </div>
             </div>
