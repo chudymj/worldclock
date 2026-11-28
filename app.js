@@ -4,7 +4,7 @@ import {
   IANA_ZONES,
   TIDE_STATIONS,
   WORLD_CONTINENT_PATHS,
-} from './js/tz-data.js';
+} from './js/tz-data.js?v=7';
 import {
   HAM_PREFIXES,
   analyzeHfPath,
@@ -22,7 +22,7 @@ import {
   getSolunarData,
   getTideSeries,
   toMaidenheadLocator,
-} from './js/astronomy.js';
+} from './js/astronomy.js?v=7';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const regionNames = new Intl.DisplayNames(['pl'], { type: 'region' });
@@ -992,13 +992,24 @@ function rebuildCardsDOM() {
 // Krótkofalowiec (Ham Radio)
 function populateDxSelector() {
   const list = activeCities.length ? activeCities : FEATURED_CITIES;
-  const options = list.map((c) => {
+  const options = [];
+  if (customDxTarget) {
+    const customOpt = document.createElement('option');
+    customOpt.value = '__custom__';
+    customOpt.textContent = `Własny cel: ${customDxTarget.name}`;
+    options.push(customOpt);
+  }
+  for (const c of list) {
     const opt = document.createElement('option');
     opt.value = c.id || c.name;
     opt.textContent = `${c.name} (${c.timeZone})`;
-    return opt;
-  });
+    options.push(opt);
+  }
   hamDxSelectEl.replaceChildren(...options);
+  if (customDxTarget) {
+    hamDxSelectEl.value = '__custom__';
+    return;
+  }
   if (!selectedDxId || !list.some((c) => (c.id || c.name) === selectedDxId)) {
     selectedDxId = list[Math.min(2, list.length - 1)]?.id || list[0]?.name || '';
   }
@@ -1534,17 +1545,17 @@ function setupEventListeners() {
 
   // Selektory DX, szybki lokator/prefiks oraz stacje pływowe
   hamDxSelectEl.addEventListener('change', () => {
+    if (hamDxSelectEl.value === '__custom__') return;
     customDxTarget = null;
     hamGridInputEl.value = '';
     selectedDxId = hamDxSelectEl.value;
+    populateDxSelector();
     updateHamRadioPanel(getCurrentActiveDate());
   });
 
-  hamLocatorFormEl.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (e.isComposing) return;
-    const raw = hamGridInputEl.value.trim().toUpperCase();
-    if (!raw) return;
+  const applyGridOrPrefix = (rawInput, announce = true) => {
+    const raw = rawInput.trim().toUpperCase();
+    if (!raw) return false;
 
     const parsedGrid = fromMaidenheadLocator(raw);
     if (parsedGrid) {
@@ -1555,26 +1566,56 @@ function setupEventListeners() {
         lon: parsedGrid.lon,
         timeZone: zone.timeZone,
       };
+      populateDxSelector();
       updateHamRadioPanel(getCurrentActiveDate());
-      showToast(`Namierzono lokator ${parsedGrid.grid} (${zone.timeZone})`, 'success');
-      return;
+      if (announce) showToast(`Namierzono lokator ${parsedGrid.grid} (${zone.timeZone})`, 'success');
+      return true;
     }
 
     const keys = Object.keys(HAM_PREFIXES).toSorted((a, b) => b.length - a.length);
-    const matchedKey = keys.find((k) => raw === k || raw.startsWith(k));
+    const matchedKey = keys.find((k) => raw === k || (raw.length >= 2 && raw.startsWith(k) && /^[0-9A-Z]+$/.test(raw)));
     if (matchedKey) {
       customDxTarget = { ...HAM_PREFIXES[matchedKey] };
+      populateDxSelector();
       updateHamRadioPanel(getCurrentActiveDate());
-      showToast(`Namierzono prefiks ${matchedKey}: ${customDxTarget.name}`, 'success');
-      return;
+      if (announce) showToast(`Namierzono prefiks ${matchedKey}: ${customDxTarget.name}`, 'success');
+      return true;
     }
 
-    showToast('Podaj poprawny lokator (np. FN30as, JN48) lub prefiks (np. JA, VK, DL).', 'warning');
+    const lower = rawInput.trim().toLowerCase();
+    if (lower.length >= 3) {
+      const cityMatch = FEATURED_CITIES.find((c) => c.name.toLowerCase().startsWith(lower));
+      if (cityMatch) {
+        customDxTarget = { ...cityMatch };
+        populateDxSelector();
+        updateHamRadioPanel(getCurrentActiveDate());
+        if (announce) showToast(`Namierzono cel DX: ${cityMatch.name}`, 'success');
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  hamGridInputEl.addEventListener('input', () => {
+    const val = hamGridInputEl.value.trim();
+    if (/^[A-Za-z]{2}[0-9]{2}([A-Za-z]{2})?$/.test(val)) {
+      applyGridOrPrefix(val, false);
+    }
+  });
+
+  hamLocatorFormEl.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (e.isComposing) return;
+    if (!applyGridOrPrefix(hamGridInputEl.value, true)) {
+      showToast('Podaj lokator (np. FN30as, JN48), prefiks (np. JA, VK, DL) lub miasto.', 'warning');
+    }
   });
 
   hamGridClearBtn.addEventListener('click', () => {
     customDxTarget = null;
     hamGridInputEl.value = '';
+    populateDxSelector();
     updateHamRadioPanel(getCurrentActiveDate());
   });
 
