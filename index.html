@@ -368,7 +368,7 @@
                   </div>
                 </article>
 
-                <!-- NCDXF / IARU Beacon Network (3rd column card with band selector) -->
+                <!-- NCDXF / IARU Beacon Network (3rd column compact card) -->
                 <article class="instrument-card">
                   <header class="inst-header">
                     <span class="micro-label">RADIOLATARNIE NCDXF / IARU</span>
@@ -376,7 +376,7 @@
                   </header>
 
                   <div class="dx-selector-row">
-                    <label for="ham-beacon-band-select" class="field-label">Pasmo (sloty 10 s · cykl 3 min)</label>
+                    <label for="ham-beacon-band-select" class="field-label">Pasmo (18 stacji · slot 10 s)</label>
                     <select id="ham-beacon-band-select" class="compact-select">
                       <option value="0" selected>20m — 14.100 MHz</option>
                       <option value="1">17m — 18.110 MHz</option>
@@ -387,14 +387,18 @@
                   </div>
 
                   <div class="beacon-active-box">
-                    <div class="beacon-active-top">
-                      <div>
-                        <span class="kpi-label">Aktualnie nadaje</span>
-                        <strong class="kpi-value mono-strong" id="ham-beacon-call">--</strong>
+                    <div class="beacon-nav-row">
+                      <button type="button" id="ham-beacon-prev" class="beacon-step-btn" aria-label="Poprzedni slot radiolatarni" title="Poprzedni slot">◀</button>
+                      <div class="beacon-center-info">
+                        <strong class="beacon-call-big mono-strong" id="ham-beacon-call">--</strong>
+                        <span class="muted-meta" id="ham-beacon-qth">--</span>
                       </div>
-                      <span class="mono-meta" id="ham-beacon-grid">--</span>
+                      <button type="button" id="ham-beacon-next-btn" class="beacon-step-btn" aria-label="Następny slot radiolatarni" title="Następny slot">▶</button>
                     </div>
-                    <p class="muted-meta" id="ham-beacon-qth">--</p>
+                    <div class="beacon-meta-bar">
+                      <span class="mono-meta" id="ham-beacon-grid">--</span>
+                      <button type="button" id="ham-beacon-live-btn" class="btn-inline-reset" hidden>Wróć do LIVE</button>
+                    </div>
                     <progress id="ham-beacon-progress" max="10" value="10" aria-label="Pozostały czas slotu radiolatarni"></progress>
                   </div>
 
@@ -404,7 +408,7 @@
                       <dd id="ham-beacon-bearing">--° · -- km</dd>
                     </div>
                     <div>
-                      <dt>Następna za chwilę</dt>
+                      <dt>Następna na paśmie</dt>
                       <dd id="ham-beacon-next">--</dd>
                     </div>
                   </dl>

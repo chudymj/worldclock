@@ -1558,23 +1558,57 @@
     background: var(--bg-recessed);
     border: 1px solid var(--hairline);
     border-radius: var(--radius-sm);
-    padding: 0.65rem 0.8rem;
+    padding: 0.55rem 0.65rem;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.4rem;
   }
 
-  .beacon-active-top {
+  .beacon-nav-row {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    align-items: flex-start;
     gap: 0.5rem;
   }
 
-  .beacon-active-top > div {
+  .beacon-step-btn {
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--hairline);
+    background: var(--bg-panel);
+    color: var(--ink);
+    font-size: 0.78rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .beacon-step-btn:hover {
+    background: var(--bg-hover);
+    border-color: var(--hairline-strong);
+  }
+
+  .beacon-step-btn:active {
+    scale: 0.94;
+  }
+
+  .beacon-center-info {
+    text-align: center;
+    min-inline-size: 0;
+  }
+
+  .beacon-call-big {
+    display: block;
+    font-size: 1.25rem;
+    line-height: 1.15;
+  }
+
+  .beacon-meta-bar {
     display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   .beacon-cell {
