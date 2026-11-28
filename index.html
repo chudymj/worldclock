@@ -14,7 +14,7 @@
   </script>
   <meta name="text-scale" content="scale">
   <title>Chronometr UTC · Zegar Światowy, KF, Pływy i Księżyc</title>
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -212,7 +212,7 @@
                   </div>
                   <div class="selected-point-actions">
                     <button type="button" id="picked-add-clock-btn" class="btn-solid">Dodaj do zegarów</button>
-                    <button type="button" id="picked-set-qth-btn" class="btn-outline">Ustaw jako punkt obserwacji (QTH)</button>
+                    <button type="button" id="picked-set-qth-btn" class="btn-outline" title="Ustaw jako aktywny punkt obserwacji (QTH)">Ustaw jako QTH</button>
                     <button type="button" id="picked-sort-nearest-btn" class="btn-outline" title="Posortuj zegary od najbliższego względem tej lokalizacji">Sortuj od najbliższej</button>
                   </div>
                 </div>
@@ -224,15 +224,17 @@
                   <h3>Wybrane strefy czasowe</h3>
                   <span class="count-tag" id="clocks-count">6 stref</span>
                 </div>
-                <div class="clocks-bar-actions">
-                  <div class="sort-controls" role="group" aria-label="Sortowanie stref według odległości">
-                    <label for="sort-origin-select" class="visually-hidden">Punkt odniesienia do sortowania</label>
-                    <select id="sort-origin-select" class="compact-select sort-origin-select" title="Punkt odniesienia do pomiaru odległości i sortowania"></select>
-                    <button type="button" id="sort-by-distance-btn" class="btn-outline" title="Posortuj strefy od najbliższej do najdalszej względem wybranego punktu">
-                      Od najbliższej
-                    </button>
-                  </div>
-                  <button type="button" id="reset-default-btn" class="btn-outline" command="show-modal" commandfor="reset-dialog">
+                <div class="clocks-bar-cell">
+                  <label for="sort-origin-select" class="visually-hidden">Punkt odniesienia do sortowania</label>
+                  <select id="sort-origin-select" class="compact-select sort-origin-select" title="Punkt odniesienia do pomiaru odległości i sortowania"></select>
+                </div>
+                <div class="clocks-bar-cell">
+                  <button type="button" id="sort-by-distance-btn" class="btn-outline clocks-bar-btn" title="Posortuj strefy od najbliższej do najdalszej względem wybranego punktu">
+                    Od najbliższej
+                  </button>
+                </div>
+                <div class="clocks-bar-cell">
+                  <button type="button" id="reset-default-btn" class="btn-outline clocks-bar-btn" command="show-modal" commandfor="reset-dialog">
                     Przywróć domyślne
                   </button>
                 </div>
@@ -703,6 +705,6 @@
   <p class="visually-hidden">Komunikaty systemowe</p>
   <div id="sr-announcer" aria-live="polite" class="visually-hidden"></div>
 
-  <script type="module" src="app.js?v=8"></script>
+  <script type="module" src="app.js?v=9"></script>
 </body>
 </html>

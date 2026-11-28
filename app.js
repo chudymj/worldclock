@@ -4,7 +4,7 @@ import {
   IANA_ZONES,
   TIDE_STATIONS,
   WORLD_CONTINENT_PATHS,
-} from './js/tz-data.js?v=8';
+} from './js/tz-data.js?v=9';
 import {
   HAM_PREFIXES,
   analyzeHfPath,
@@ -22,7 +22,7 @@ import {
   getSolunarData,
   getTideSeries,
   toMaidenheadLocator,
-} from './js/astronomy.js?v=8';
+} from './js/astronomy.js?v=9';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const regionNames = new Intl.DisplayNames(['pl'], { type: 'region' });
