@@ -1221,6 +1221,24 @@
     padding-block-start: 0.35rem;
   }
 
+  .clocks-bar-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .sort-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .sort-origin-select {
+    max-inline-size: 15.5rem;
+  }
+
   .section-bar-left {
     display: flex;
     align-items: center;
@@ -1343,11 +1361,26 @@
     line-height: 1.1;
   }
 
+  .card-sub-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.65rem;
+    margin-block-start: 0.25rem;
+  }
+
   .card-date {
     display: block;
     font-size: 0.8rem;
     color: var(--ink-muted);
-    margin-block-start: 0.25rem;
+  }
+
+  .card-distance {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.72rem;
+    color: var(--ink-muted);
   }
 
   .card-footer {
@@ -1357,6 +1390,87 @@
     gap: 0.5rem;
     padding-block-start: 0.65rem;
     border-block-start: 1px solid var(--hairline);
+  }
+
+  .card-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .card-reorder-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+  }
+
+  .card-reorder-actions .card-action-btn {
+    min-inline-size: 1.7rem;
+    min-block-size: 1.7rem;
+    padding: 0 0.25rem;
+  }
+
+  .card-reorder-actions svg {
+    inline-size: 0.85rem;
+    block-size: 0.85rem;
+  }
+
+  .card-action-btn[aria-disabled="true"] {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  .card-drag-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 1.5rem;
+    min-block-size: 1.7rem;
+    border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    cursor: grab;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: color 140ms ease-out, background-color 140ms ease-out;
+  }
+
+  .card-drag-handle:hover {
+    color: var(--ink);
+    background: var(--bg-recessed);
+  }
+
+  .card-drag-handle svg {
+    inline-size: 0.9rem;
+    block-size: 0.9rem;
+    pointer-events: none;
+  }
+
+  :root.is-dragging-card,
+  :root.is-dragging-card * {
+    cursor: grabbing !important;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .clock-card[data-dragging="true"] {
+    position: relative;
+    z-index: 25;
+    scale: 1.02;
+    border-color: var(--signal);
+    box-shadow: 0 12px 28px oklch(0% 0 0 / 0.28);
+    pointer-events: none;
+    transition: none;
+  }
+
+  .clock-card[data-drop-side="start"] {
+    box-shadow: -3px 0 0 0 var(--signal);
+    border-inline-start-color: var(--signal);
+  }
+
+  .clock-card[data-drop-side="end"] {
+    box-shadow: 3px 0 0 0 var(--signal);
+    border-inline-end-color: var(--signal);
   }
 
   .card-diff-badge {
@@ -2020,6 +2134,13 @@
     [popover]:not(.\:popover-open) { display: none; }
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    ::view-transition-group(*) {
+      animation-duration: 180ms;
+      animation-timing-function: ease-out;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     dialog, dialog::backdrop, .toast[popover] { transition-duration: 0.08s; }
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
@@ -2028,9 +2149,9 @@
   }
 
   @media (pointer: coarse) {
-    .card-action-btn, .copy-button-card, .toast-close {
-      min-inline-size: 2.75rem;
-      min-block-size: 2.75rem;
+    .card-action-btn, .copy-button-card, .toast-close, .card-drag-handle {
+      min-inline-size: 2.5rem;
+      min-block-size: 2.5rem;
     }
   }
 

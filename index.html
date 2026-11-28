@@ -14,7 +14,7 @@
   </script>
   <meta name="text-scale" content="scale">
   <title>Chronometr UTC · Zegar Światowy, KF, Pływy i Księżyc</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -213,6 +213,7 @@
                   <div class="selected-point-actions">
                     <button type="button" id="picked-add-clock-btn" class="btn-solid">Dodaj do zegarów</button>
                     <button type="button" id="picked-set-qth-btn" class="btn-outline">Ustaw jako punkt obserwacji (QTH)</button>
+                    <button type="button" id="picked-sort-nearest-btn" class="btn-outline" title="Posortuj zegary od najbliższego względem tej lokalizacji">Sortuj od najbliższej</button>
                   </div>
                 </div>
               </div>
@@ -223,9 +224,18 @@
                   <h3>Wybrane strefy czasowe</h3>
                   <span class="count-tag" id="clocks-count">6 stref</span>
                 </div>
-                <button type="button" id="reset-default-btn" class="btn-outline" command="show-modal" commandfor="reset-dialog">
-                  Przywróć domyślne
-                </button>
+                <div class="clocks-bar-actions">
+                  <div class="sort-controls" role="group" aria-label="Sortowanie stref według odległości">
+                    <label for="sort-origin-select" class="visually-hidden">Punkt odniesienia do sortowania</label>
+                    <select id="sort-origin-select" class="compact-select sort-origin-select" title="Punkt odniesienia do pomiaru odległości i sortowania"></select>
+                    <button type="button" id="sort-by-distance-btn" class="btn-outline" title="Posortuj strefy od najbliższej do najdalszej względem wybranego punktu">
+                      Od najbliższej
+                    </button>
+                  </div>
+                  <button type="button" id="reset-default-btn" class="btn-outline" command="show-modal" commandfor="reset-dialog">
+                    Przywróć domyślne
+                  </button>
+                </div>
               </div>
 
               <div class="clocks-grid" id="clocks-grid"></div>
@@ -632,21 +642,48 @@
 
       <div class="card-body">
         <time class="card-time" datetime="">--:--:--</time>
-        <time class="card-date" datetime="">--</time>
+        <div class="card-sub-row">
+          <time class="card-date" datetime="">--</time>
+          <span class="card-distance" title="Odległość po ortodromie od wybranego punktu odniesienia">-- km</span>
+        </div>
       </div>
 
       <footer class="card-footer">
         <span class="card-diff-badge">UTC</span>
-        <span class="card-daynight-tag" data-period="day">
-          <svg class="daynight-svg-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-          </svg>
-          <svg class="daynight-svg-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-          </svg>
-          <span class="daynight-label">Dzień</span>
-        </span>
+        <div class="card-footer-right">
+          <div class="card-reorder-actions" role="group" aria-label="Zmień kolejność strefy">
+            <button type="button" class="card-action-btn btn-move-prev" aria-label="Przesuń strefę wcześniej" title="Przesuń wcześniej">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m15 18-6-6 6-6"></path>
+              </svg>
+            </button>
+            <span class="card-drag-handle" aria-hidden="true" title="Przeciągnij kartę, aby zmienić kolejność">
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="9" cy="6" r="1.5"></circle>
+                <circle cx="15" cy="6" r="1.5"></circle>
+                <circle cx="9" cy="12" r="1.5"></circle>
+                <circle cx="15" cy="12" r="1.5"></circle>
+                <circle cx="9" cy="18" r="1.5"></circle>
+                <circle cx="15" cy="18" r="1.5"></circle>
+              </svg>
+            </span>
+            <button type="button" class="card-action-btn btn-move-next" aria-label="Przesuń strefę później" title="Przesuń później">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m9 18 6-6-6-6"></path>
+              </svg>
+            </button>
+          </div>
+          <span class="card-daynight-tag" data-period="day">
+            <svg class="daynight-svg-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="daynight-svg-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span class="daynight-label">Dzień</span>
+          </span>
+        </div>
       </footer>
     </article>
   </template>
@@ -666,6 +703,6 @@
   <p class="visually-hidden">Komunikaty systemowe</p>
   <div id="sr-announcer" aria-live="polite" class="visually-hidden"></div>
 
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>

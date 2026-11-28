@@ -4,7 +4,7 @@ import {
   IANA_ZONES,
   TIDE_STATIONS,
   WORLD_CONTINENT_PATHS,
-} from './js/tz-data.js?v=7';
+} from './js/tz-data.js?v=8';
 import {
   HAM_PREFIXES,
   analyzeHfPath,
@@ -22,7 +22,7 @@ import {
   getSolunarData,
   getTideSeries,
   toMaidenheadLocator,
-} from './js/astronomy.js?v=7';
+} from './js/astronomy.js?v=8';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const regionNames = new Intl.DisplayNames(['pl'], { type: 'region' });
@@ -43,6 +43,7 @@ let simulatedDate = null;
 let selectedDxId = '';
 let customDxTarget = null;
 let selectedTideStationId = 'gdansk';
+let sortOriginKey = '__picked__';
 let spaceWeatherText = 'SFI -- · Kp --';
 let cardIdCounter = 0;
 
@@ -86,6 +87,7 @@ const pickedTzEl = document.getElementById('picked-tz');
 const pickedLocalTimeEl = document.getElementById('picked-local-time');
 const pickedAddClockBtn = document.getElementById('picked-add-clock-btn');
 const pickedSetQthBtn = document.getElementById('picked-set-qth-btn');
+const pickedSortNearestBtn = document.getElementById('picked-sort-nearest-btn');
 
 const worldMapSvg = document.getElementById('world-map-svg');
 const mapGridLinesEl = document.getElementById('map-grid-lines');
@@ -104,6 +106,8 @@ const kfAddClockBtn = document.getElementById('kf-add-clock-btn');
 // Siatka zegarów i dialog resetu
 const clocksGridEl = document.getElementById('clocks-grid');
 const clocksCountEl = document.getElementById('clocks-count');
+const sortOriginSelectEl = document.getElementById('sort-origin-select');
+const sortByDistanceBtn = document.getElementById('sort-by-distance-btn');
 const emptyStateEl = document.getElementById('empty-state');
 const emptyResetBtn = document.getElementById('empty-reset-btn');
 const resetDefaultBtn = document.getElementById('reset-default-btn');
@@ -248,12 +252,42 @@ function sanitizeTransitionId(rawId) {
   return String(rawId).replace(/[^a-zA-Z0-9_-]/g, '_');
 }
 
-function withViewTransition(updateDOM) {
+function withViewTransition(updateDOM, scopeEl = null) {
+  if (scopeEl && typeof scopeEl.startViewTransition === 'function') {
+    scopeEl.startViewTransition(updateDOM);
+    return;
+  }
   if (!document.startViewTransition) {
     updateDOM();
     return;
   }
   document.startViewTransition(updateDOM);
+}
+
+function reorderContainerNodes(container, orderedNodes) {
+  const move = Object.hasOwn(Element.prototype, 'moveBefore')
+    ? (node) => container.moveBefore(node, null)
+    : (node) => container.append(node);
+  for (const node of orderedNodes) move(node);
+}
+
+function resolveCityCoords(city) {
+  if (!city) return { lat: 0, lon: 0 };
+  if (Number.isFinite(city.lat) && Number.isFinite(city.lon) && (city.lat !== 0 || city.lon !== 0)) {
+    return { lat: city.lat, lon: city.lon };
+  }
+  const featured = FEATURED_CITIES.find((c) => c.timeZone === city.timeZone && c.name === city.name);
+  if (featured) return { lat: featured.lat, lon: featured.lon };
+  const fallbackZone = IANA_ZONES.find((z) => z[0] === city.timeZone);
+  return { lat: fallbackZone?.[2] ?? 0, lon: fallbackZone?.[3] ?? 0 };
+}
+
+function announceLive(message) {
+  if (!srAnnouncerEl) return;
+  srAnnouncerEl.textContent = '';
+  requestAnimationFrame(() => {
+    srAnnouncerEl.textContent = message;
+  });
 }
 
 function formatTime(date, timeZone, withSeconds = true) {
@@ -587,6 +621,8 @@ function getLatLonFromMapEvent(event) {
 function setPickedLocation(loc) {
   pickedLocation = { ...loc };
   updatePickedLocationPanel();
+  populateSortOriginSelect();
+  renderClocksGrid(getCurrentActiveDate());
 }
 
 function setObservationPoint(loc) {
@@ -595,6 +631,7 @@ function setObservationPoint(loc) {
     localStorage.setItem('world_clock_qth', JSON.stringify(observationPoint));
   } catch {}
   updateQthDisplays();
+  populateSortOriginSelect();
   updateAllViews();
   showToast(`Ustawiono punkt obserwacji: ${observationPoint.name}`, 'success');
 }
@@ -860,8 +897,9 @@ function addCityToGrid(city) {
     });
     saveCities();
     populateDxSelector();
+    populateSortOriginSelect();
     renderClocksGrid(getCurrentActiveDate());
-  });
+  }, clocksGridEl);
   updateAllViews();
   showToast(`Dodano zegar: ${city.name}`, 'success');
 }
@@ -871,8 +909,9 @@ function removeCityById(cityId, cityName) {
     activeCities = activeCities.filter((c) => c.id !== cityId);
     saveCities();
     populateDxSelector();
+    populateSortOriginSelect();
     renderClocksGrid(getCurrentActiveDate());
-  });
+  }, clocksGridEl);
   updateAllViews();
   showToast(`Usunięto strefę: ${cityName}`);
 }
@@ -882,31 +921,159 @@ function applyResetToDefaults() {
     activeCities = structuredClone(DEFAULT_CITIES);
     saveCities();
     populateDxSelector();
+    populateSortOriginSelect();
     renderClocksGrid(getCurrentActiveDate());
-  });
+  }, clocksGridEl);
   updateAllViews();
   showToast('Przywrócono domyślną listę stref.', 'success');
+}
+
+function getSortOriginPoint() {
+  if (sortOriginKey === '__qth__') {
+    const coords = resolveCityCoords(observationPoint);
+    return { name: observationPoint.name, ...coords };
+  }
+  if (sortOriginKey && sortOriginKey !== '__picked__') {
+    const cityMatch = activeCities.find((c) => c.id === sortOriginKey);
+    if (cityMatch) {
+      return { name: cityMatch.name, ...resolveCityCoords(cityMatch) };
+    }
+    sortOriginKey = '__picked__';
+  }
+  return { name: pickedLocation.name, ...resolveCityCoords(pickedLocation) };
+}
+
+function populateSortOriginSelect() {
+  if (!sortOriginSelectEl) return;
+  const options = [
+    new Option(`Wybrany punkt: ${pickedLocation.name}`, '__picked__'),
+    new Option(`Punkt QTH: ${observationPoint.name}`, '__qth__'),
+  ];
+  for (const city of activeCities) {
+    options.push(new Option(`Od: ${city.name}`, city.id));
+  }
+  sortOriginSelectEl.replaceChildren(...options);
+  const validValues = new Set(options.map((o) => o.value));
+  if (!validValues.has(sortOriginKey)) sortOriginKey = '__picked__';
+  sortOriginSelectEl.value = sortOriginKey;
+}
+
+function moveCityByIndex(fromIndex, toIndex, focusClass = null) {
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= activeCities.length ||
+    toIndex >= activeCities.length ||
+    fromIndex === toIndex
+  ) {
+    return;
+  }
+
+  const movedCity = activeCities[fromIndex];
+  const applyMove = () => {
+    const [item] = activeCities.splice(fromIndex, 1);
+    activeCities.splice(toIndex, 0, item);
+    saveCities();
+    populateDxSelector();
+    populateSortOriginSelect();
+    renderClocksGrid(getCurrentActiveDate());
+  };
+
+  withViewTransition(applyMove, clocksGridEl);
+  updateAllViews();
+
+  const movedCard = Array.from(clocksGridEl.children).find((el) => el.dataset.id === movedCity.id);
+  if (movedCard) {
+    movedCard.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (focusClass) {
+      const targetBtn = movedCard.querySelector(focusClass);
+      targetBtn?.focus({ preventScroll: true });
+    }
+  }
+  announceLive(`Przesunięto ${movedCity.name} na pozycję ${toIndex + 1} z ${activeCities.length}.`);
+}
+
+function sortCitiesByDistance(usePickedOrigin = false) {
+  if (activeCities.length < 2) {
+    showToast('Dodaj co najmniej dwie strefy, aby posortować listę.', 'warning');
+    return;
+  }
+  if (usePickedOrigin) {
+    sortOriginKey = '__picked__';
+    populateSortOriginSelect();
+  }
+  const origin = getSortOriginPoint();
+  const indexed = activeCities.map((city, idx) => {
+    const coords = resolveCityCoords(city);
+    const { distanceKm } = getBearingAndDistance(origin.lat, origin.lon, coords.lat, coords.lon);
+    return { city, idx, distanceKm };
+  });
+  indexed.sort((a, b) => a.distanceKm - b.distanceKm || a.idx - b.idx);
+
+  withViewTransition(() => {
+    activeCities = indexed.map((entry) => entry.city);
+    saveCities();
+    populateDxSelector();
+    populateSortOriginSelect();
+    renderClocksGrid(getCurrentActiveDate());
+  }, clocksGridEl);
+  updateAllViews();
+  announceLive(`Posortowano ${activeCities.length} stref od najbliższej względem: ${origin.name}.`);
+  showToast(`Posortowano strefy od najbliższej (${origin.name}).`, 'success');
 }
 
 function renderClocksGrid(currentDate) {
   clocksCountEl.textContent = `${activeCities.length} ${pluralizeCities(activeCities.length)}`;
   emptyStateEl.hidden = activeCities.length > 0;
 
-  const domIds = Array.from(clocksGridEl.children, (el) => el.dataset.id);
-  const needsRebuild =
-    domIds.length !== activeCities.length ||
-    activeCities.some((city, i) => domIds[i] !== city.id);
+  const domChildren = Array.from(clocksGridEl.children);
+  const domIds = domChildren.map((el) => el.dataset.id);
+  const sameOrder =
+    domIds.length === activeCities.length &&
+    activeCities.every((city, i) => domIds[i] === city.id);
 
-  if (needsRebuild) rebuildCardsDOM();
+  if (!sameOrder) {
+    const domById = new Map(domChildren.map((el) => [el.dataset.id, el]));
+    const canReorderInPlace =
+      domChildren.length === activeCities.length &&
+      activeCities.every((city) => domById.has(city.id));
+
+    if (canReorderInPlace) {
+      reorderContainerNodes(
+        clocksGridEl,
+        activeCities.map((city) => domById.get(city.id))
+      );
+    } else {
+      rebuildCardsDOM();
+    }
+  }
+
+  const origin = getSortOriginPoint();
+  const distFormatter = new Intl.NumberFormat('pl-PL');
 
   activeCities.forEach((city, index) => {
     const card = clocksGridEl.children[index];
     if (!card) return;
 
+    const coords = resolveCityCoords(city);
     const isQth =
-      Math.abs((city.lat ?? 999) - observationPoint.lat) < 0.05 &&
-      Math.abs((city.lon ?? 999) - observationPoint.lon) < 0.05;
+      Math.abs(coords.lat - observationPoint.lat) < 0.05 &&
+      Math.abs(coords.lon - observationPoint.lon) < 0.05;
     card.dataset.isQth = String(isQth);
+
+    const prevBtn = card.querySelector('.btn-move-prev');
+    const nextBtn = card.querySelector('.btn-move-next');
+    if (prevBtn) prevBtn.setAttribute('aria-disabled', String(index === 0));
+    if (nextBtn) nextBtn.setAttribute('aria-disabled', String(index === activeCities.length - 1));
+
+    const distEl = card.querySelector('.card-distance');
+    if (distEl) {
+      const { distanceKm } = getBearingAndDistance(origin.lat, origin.lon, coords.lat, coords.lon);
+      distEl.textContent =
+        distanceKm < 1
+          ? `0 km · ${origin.name}`
+          : `${distFormatter.format(Math.round(distanceKm))} km od: ${origin.name}`;
+    }
 
     try {
       const timeEl = card.querySelector('.card-time');
@@ -971,12 +1138,28 @@ function rebuildCardsDOM() {
     const qthBtn = card.querySelector('.btn-set-qth');
     qthBtn.setAttribute('aria-label', `Ustaw ${city.name} jako punkt obserwacji QTH`);
     qthBtn.addEventListener('click', () => {
-      const fallbackZone = IANA_ZONES.find((z) => z[0] === city.timeZone);
-      const lat = typeof city.lat === 'number' && city.lat !== 0 ? city.lat : (fallbackZone?.[2] ?? 0);
-      const lon = typeof city.lon === 'number' && city.lon !== 0 ? city.lon : (fallbackZone?.[3] ?? 0);
-      const loc = { ...city, lat, lon };
+      const coords = resolveCityCoords(city);
+      const loc = { ...city, ...coords };
       setPickedLocation(loc);
       setObservationPoint(loc);
+    });
+
+    const movePrevBtn = card.querySelector('.btn-move-prev');
+    movePrevBtn.setAttribute('aria-label', `Przesuń strefę ${city.name} wcześniej`);
+    movePrevBtn.addEventListener('click', () => {
+      if (movePrevBtn.getAttribute('aria-disabled') === 'true') return;
+      const idx = activeCities.findIndex((c) => c.id === city.id);
+      if (idx > 0) moveCityByIndex(idx, idx - 1, '.btn-move-prev');
+    });
+
+    const moveNextBtn = card.querySelector('.btn-move-next');
+    moveNextBtn.setAttribute('aria-label', `Przesuń strefę ${city.name} później`);
+    moveNextBtn.addEventListener('click', () => {
+      if (moveNextBtn.getAttribute('aria-disabled') === 'true') return;
+      const idx = activeCities.findIndex((c) => c.id === city.id);
+      if (idx >= 0 && idx < activeCities.length - 1) {
+        moveCityByIndex(idx, idx + 1, '.btn-move-next');
+      }
     });
 
     const removeBtn = card.querySelector('.btn-remove');
@@ -987,6 +1170,148 @@ function rebuildCardsDOM() {
   });
 
   clocksGridEl.replaceChildren(frag);
+}
+
+function setupClocksDragAndDrop() {
+  let dragState = null;
+
+  const clearMarkers = () => {
+    for (const el of clocksGridEl.children) {
+      delete el.dataset.dropSide;
+    }
+  };
+
+  const finishDrag = (applyDrop) => {
+    if (!dragState) return;
+    const state = dragState;
+    dragState = null;
+
+    document.documentElement.classList.remove('is-dragging-card');
+    delete state.card.dataset.dragging;
+    state.card.style.translate = '';
+    clearMarkers();
+
+    document.removeEventListener('pointermove', onPointerMove);
+    document.removeEventListener('pointerup', onPointerUp);
+    document.removeEventListener('pointercancel', onPointerCancel);
+    document.removeEventListener('keydown', onKeyDown, true);
+    state.handle.removeEventListener('lostpointercapture', onLostCapture);
+
+    try {
+      if (state.handle.hasPointerCapture(state.pointerId)) {
+        state.handle.releasePointerCapture(state.pointerId);
+      }
+    } catch {}
+
+    if (applyDrop && state.targetIndex !== null && state.targetIndex !== state.sourceIndex) {
+      moveCityByIndex(state.sourceIndex, state.targetIndex);
+    }
+  };
+
+  const findDropTarget = (clientX, clientY, state) => {
+    let best = null;
+    let bestDist = Infinity;
+    for (const entry of state.slots) {
+      if (entry.index === state.sourceIndex) continue;
+      const r = entry.rect;
+      const inside =
+        clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+      if (inside) {
+        best = entry;
+        break;
+      }
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const d = Math.hypot(clientX - cx, clientY - cy);
+      if (d < bestDist) {
+        bestDist = d;
+        best = entry;
+      }
+    }
+    if (!best) return null;
+    const side = best.index < state.sourceIndex ? 'start' : 'end';
+    return { targetIndex: best.index, targetCard: best.el, side };
+  };
+
+  const onPointerMove = (e) => {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+    dragState.card.style.translate = `${dx}px ${dy}px`;
+
+    const hit = findDropTarget(e.clientX, e.clientY, dragState);
+    clearMarkers();
+    if (hit) {
+      dragState.targetIndex = hit.targetIndex;
+      hit.targetCard.dataset.dropSide = hit.side;
+    } else {
+      dragState.targetIndex = null;
+    }
+  };
+
+  const onPointerUp = (e) => {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    finishDrag(true);
+  };
+
+  const onPointerCancel = (e) => {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    finishDrag(false);
+  };
+
+  const onLostCapture = () => {
+    finishDrag(false);
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape' && dragState) {
+      e.preventDefault();
+      e.stopPropagation();
+      finishDrag(false);
+      announceLive('Anulowano zmianę kolejności stref.');
+    }
+  };
+
+  clocksGridEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || dragState) return;
+    const handle = e.target.closest('.card-drag-handle');
+    if (!handle) return;
+    const card = handle.closest('.clock-card');
+    if (!card || activeCities.length < 2) return;
+
+    const sourceIndex = activeCities.findIndex((c) => c.id === card.dataset.id);
+    if (sourceIndex < 0) return;
+
+    e.preventDefault();
+    const slots = Array.from(clocksGridEl.children).map((el, index) => ({
+      el,
+      index,
+      rect: el.getBoundingClientRect(),
+    }));
+
+    dragState = {
+      pointerId: e.pointerId,
+      handle,
+      card,
+      sourceIndex,
+      targetIndex: null,
+      startX: e.clientX,
+      startY: e.clientY,
+      slots,
+    };
+
+    document.documentElement.classList.add('is-dragging-card');
+    card.dataset.dragging = 'true';
+    try {
+      handle.setPointerCapture(e.pointerId);
+    } catch {}
+
+    document.addEventListener('pointermove', onPointerMove);
+    document.addEventListener('pointerup', onPointerUp);
+    document.addEventListener('pointercancel', onPointerCancel);
+    document.addEventListener('keydown', onKeyDown, true);
+    handle.addEventListener('lostpointercapture', onLostCapture);
+  });
 }
 
 // Krótkofalowiec (Ham Radio)
@@ -1517,9 +1842,15 @@ function setupEventListeners() {
     showToast(`Wybrano punkt na mapie: ${nearest.name} (${nearest.timeZone})`);
   });
 
-  // Przyciski wybranego punktu (Strefy i Mapa KF)
+  // Przyciski wybranego punktu (Strefy i Mapa KF) i sortowania
   pickedAddClockBtn.addEventListener('click', () => addCityToGrid(pickedLocation));
   pickedSetQthBtn.addEventListener('click', () => setObservationPoint(pickedLocation));
+  pickedSortNearestBtn.addEventListener('click', () => sortCitiesByDistance(true));
+  sortOriginSelectEl.addEventListener('change', () => {
+    sortOriginKey = sortOriginSelectEl.value || '__picked__';
+    renderClocksGrid(getCurrentActiveDate());
+  });
+  sortByDistanceBtn.addEventListener('click', () => sortCitiesByDistance(false));
   kfAddClockBtn.addEventListener('click', () => addCityToGrid(pickedLocation));
   kfSetQthBtn.addEventListener('click', () => setObservationPoint(pickedLocation));
 
@@ -1702,9 +2033,11 @@ function init() {
   buildWorldMapBase();
   populateQuickCitySelect();
   populateDxSelector();
+  populateSortOriginSelect();
   populateTideStations();
   updateQthDisplays();
   setupTabs();
+  setupClocksDragAndDrop();
   setupEventListeners();
   updateAllViews();
   fetchSpaceWeather();
